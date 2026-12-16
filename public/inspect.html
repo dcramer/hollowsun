@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Field manual · The Hollow Sun</title>
+    <link rel="icon" href="/mark.svg" />
+    <style>
+      @font-face {
+        font-family: Cond;
+        src: url('/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2');
+      }
+      @font-face {
+        font-family: Mono;
+        src: url('/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2');
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #080c10;
+        color: #f5f0e8;
+        font:
+          13px Mono,
+          monospace;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        overflow: hidden;
+        user-select: none;
+      }
+      body:after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          linear-gradient(90deg, #060b11f5, transparent 29%),
+          linear-gradient(#060b11e0, transparent 17%, transparent 79%, #060b11e6);
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+        cursor: grab;
+        width: 100vw;
+        height: 100dvh;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      nav,
+      header,
+      footer,
+      aside,
+      #loading {
+        position: absolute;
+        z-index: 1;
+      }
+      header,
+      footer {
+        left: 4%;
+        right: 4%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1em;
+      }
+      header {
+        top: 4%;
+        font:
+          22px Cond,
+          sans-serif;
+        letter-spacing: 0.08em;
+      }
+      a,
+      button {
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        background: none;
+        border: none;
+        font: inherit;
+        letter-spacing: inherit;
+        text-transform: inherit;
+        padding: 0;
+      }
+      header span:before {
+        content: '';
+        display: inline-block;
+        width: 11px;
+        height: 0.73em;
+        background: #ff682c;
+        margin-right: 11px;
+      }
+      a:hover,
+      button:hover {
+        color: white;
+        text-shadow: 0 0 10px #ffffff61;
+      }
+      a {
+        font:
+          13px Mono,
+          monospace;
+        border-bottom: 1px solid #d1e8ff6e;
+        padding: 8px 0;
+      }
+      nav,
+      aside {
+        top: 50%;
+        transform: translateY(-50%);
+      }
+      nav {
+        left: 4%;
+        display: grid;
+        gap: clamp(4px, 1.4vh, 15px);
+      }
+      nav button {
+        text-align: left;
+        font:
+          clamp(26px, 3.8vh, 46px) Cond,
+          sans-serif;
+        color: #bfced7;
+        letter-spacing: 0.02em;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      nav small {
+        font:
+          12px Mono,
+          monospace;
+        opacity: 0.75;
+      }
+      nav [aria-pressed='true'],
+      strong {
+        color: #ff8947;
+      }
+      aside {
+        right: 4%;
+        display: grid;
+        justify-items: end;
+        gap: 10px;
+        text-align: right;
+        text-shadow: 0 1px 7px black;
+      }
+      aside button,
+      footer button {
+        background: #0a1219db;
+        border: 1px solid #cddfff42;
+        padding: 10px 14px;
+      }
+      aside button {
+        margin-top: 8px;
+      }
+      aside button:after {
+        content: '  ›';
+        color: #ff8947;
+      }
+      [aria-pressed='false'].light {
+        color: #adc0c7;
+      }
+      [aria-pressed='true'].light {
+        box-shadow: inset 0 -2px #ff823f;
+      }
+      footer {
+        bottom: 4%;
+      }
+      #loading {
+        left: 50%;
+        top: 48%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+      body:has(#loading:not([hidden])) :is(nav, aside, footer) {
+        visibility: hidden;
+      }
+      @media (max-width: 900px), (max-height: 590px) {
+        body {
+          font-size: 11px;
+        }
+        nav {
+          top: 12%;
+          transform: none;
+          right: 4%;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 3px 14px;
+        }
+        nav button {
+          font-size: 19px;
+        }
+        nav small,
+        footer span {
+          display: none;
+        }
+        footer {
+          justify-content: center;
+        }
+        aside {
+          display: flex;
+          align-items: center;
+          top: auto;
+          bottom: 13%;
+          left: 4%;
+          transform: none;
+          justify-content: center;
+          flex-wrap: wrap;
+        }
+        aside button {
+          margin: 0;
+        }
+        header {
+          font-size: 16px;
+        }
+        footer button,
+        aside button {
+          padding: 6px 9px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="Drag to rotate, scroll to zoom"></canvas>
+    <header><span>Field manual &nbsp; / &nbsp; Kestrel</span><a href="/">Return to game ↗</a></header>
+    <div id="loading" role="status">Loading Fusion…</div>
+    <nav aria-label="Playable bodies"></nav>
+    <aside aria-live="polite">
+      <strong id="team"></strong><span id="scale"></span><span id="health"></span>
+      <span id="ability"></span>
+      <button id="module" title="Change the utility and turn the marine around"></button>
+    </aside>
+    <footer>
+      <span>Drag to turn &nbsp; / &nbsp; Scroll to zoom</span>
+      <div>
+        <button id="motion">Idle</button>
+        <button class="light" id="power" aria-pressed="true">Power</button>
+        <button class="light" id="lamp" aria-pressed="true">Lamp</button>
+        <button id="reset">Reset</button>
+      </div>
+    </footer>
+    <script type="module" src="/inspect.js"></script>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+/captures/
+*.log
+.DS_Store
+.ruff_cache/
+__pycache__/
+*.blend[0-9]*
+.env
+.env.*

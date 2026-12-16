@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Approaches to the five wells · The Hollow Sun</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c1014;
+      color: #dfeaf4;
+      font:
+        15px/1.55 system-ui,
+        sans-serif;
+      --gold: #ff9c60;
+      --frost: #88e1fa;
+      --sun: #ff9964;
+    }
+    main {
+      margin: auto;
+      max-width: 1570px;
+      padding: 3.2vw;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border-bottom: 1px solid #324759;
+      padding-bottom: 16px;
+    }
+    h1 {
+      font:
+        800 clamp(32px, 4vw, 62px) system-ui,
+        sans-serif;
+      letter-spacing: -0.025em;
+      line-height: 1;
+      margin: 8px 0 0;
+    }
+    small,
+    h2 {
+      display: block;
+      font: bold 12px/1.3 monospace;
+      color: var(--gold);
+      letter-spacing: 0.19em;
+      text-transform: uppercase;
+    }
+    header span,
+    footer {
+      color: #bfb5a4;
+      font: 13px/1.8 monospace;
+    }
+    article {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 254px;
+      gap: 2.5vw;
+      padding: 26px 0;
+      align-items: center;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      border: 1px solid #605339;
+      background: #233039;
+    }
+    h2 {
+      margin: 0 0 10px;
+    }
+    button {
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: block;
+      padding: 7px 10px;
+      color: #cec9c0;
+      background: none;
+      width: 100%;
+      border: 1px solid transparent;
+      border-bottom-color: #303333;
+    }
+    button:hover {
+      background: #18212a;
+    }
+    button[aria-pressed='true'] {
+      color: #ffe0a7;
+      border-color: #927950;
+      background: #29241d;
+    }
+    #side {
+      display: flex;
+      margin-bottom: 23px;
+    }
+    #side button {
+      text-align: center;
+    }
+    #side button:first-child[aria-pressed='true'] {
+      color: var(--frost);
+      border-color: #518193;
+      background: #17242b;
+    }
+    #side button:last-child[aria-pressed='true'] {
+      color: var(--sun);
+      border-color: #a96442;
+      background: #2b201b;
+    }
+    b {
+      display: inline-block;
+      width: 28px;
+      font: 15px monospace;
+      color: var(--gold);
+    }
+    #readout {
+      margin-top: 20px;
+    }
+    p {
+      font: 14px/1.5 system-ui;
+      color: #bababe;
+      margin: 14px 0 0;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 6px 0;
+    }
+    .row strong {
+      margin-left: auto;
+      font: 16px monospace;
+    }
+    i {
+      display: inline-block;
+      width: 29px;
+      border-top: 3px solid currentColor;
+    }
+    .row + .row i {
+      border-top-style: dashed;
+    }
+    footer {
+      border: 0;
+      border-top: 1px solid #324759;
+      padding: 15px 0 0;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      justify-content: start;
+    }
+    footer span {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    em {
+      display: inline-block;
+      background: #090b0f;
+      border: 1px solid #6a6861;
+      width: 18px;
+      height: 13px;
+    }
+    footer span:last-child {
+      margin-left: auto;
+    }
+    @media (max-width: 900px) {
+      article {
+        grid-template-columns: 1fr;
+      }
+      #wells {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      #wells button {
+        width: auto;
+      }
+      header {
+        align-items: end;
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>The Hollow Sun &nbsp; / &nbsp; Level study</small>
+        <h1>Kestrel Station</h1>
+      </div>
+      <span>North & south crossings &nbsp; · &nbsp; 30 doorways &nbsp; · &nbsp; 12 high vents</span>
+    </header>
+    <article>
+      <svg
+        id="plan"
+        role="img"
+        aria-label="Initial layout of Kestrel Station with two routes from the chosen base to the selected well"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <defs>
+          <pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse">
+            <path d="M0 5V0H5" stroke="#394853" fill="none" stroke-width=".15" />
+          </pattern>
+          <pattern id="gate" width="1" height="1" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="1" height="1" fill="#412224" />
+            <rect width=".4" height="1" fill="#a35242" />
+          </pattern>
+        </defs>
+        <g id="floor"></g>
+        <g id="paths" fill="none" stroke-width=".74" stroke-linecap="round" stroke-linejoin="round"></g>
+        <g id="names" text-anchor="middle" font-family="monospace" font-size="2.75" font-weight="bold"></g>
+      </svg>
+      <aside>
+        <h2>Starting bays</h2>
+        <select
+          id="opening"
+          aria-label="Starting bays"
+          style="width: 100%; padding: 8px; background: #1a2631; border: 1px solid #455468; color: #fff"
+        ></select>
+        <h2>Starting side</h2>
+        <div id="side"></div>
+        <h2>Destination</h2>
+        <div id="wells"></div>
+        <div id="readout" aria-live="polite"></div>
+        <p>
+          Both routes fit a Behemoth. The Skyway rises 2.85 m and the cargo bridge rises 3.6 m. The alternate
+          avoids every doorway on the direct path, even before the gates open.
+        </p>
+      </aside>
+    </article>
+    <footer>
+      <span><em></em>Hull</span><span><em style="background: #635644"></em>Cover</span
+      ><span><em style="background: #deb875; height: 5px; border: none"></em>Doorway</span
+      ><span><em style="background: #a35242"></em>Sealed gate</span
+      ><span><em style="background: #549e89"></em>Skitter vent</span><span>Grid &nbsp; 5 m</span>
+    </footer>
+  </main>
+  <script src="routes.js"></script>
+  <script>
+    const { w, d, contours, bridges, doors, walls, points, openings, vents } = arenaData
+    const el = (id) => document.getElementById(id)
+    const rect = ({ x, z, w, d, ux, uz }, fill, edge = 'none') =>
+      '<rect ' +
+      (ux !== undefined
+        ? 'transform="rotate(' + (Math.atan2(uz, ux) * 180) / Math.PI + ' ' + x + ' ' + z + ')"'
+        : '') +
+      ' x="' +
+      (x - w / 2) +
+      '" y="' +
+      (z - d / 2) +
+      '" width="' +
+      w +
+      '" height="' +
+      d +
+      '" fill="' +
+      fill +
+      '" stroke="' +
+      edge +
+      '" stroke-width=".14"/>'
+    el('plan').setAttribute('viewBox', [-w, -d, 2 * w, 2 * d].join(' '))
+    const shape =
+      '<path fill-rule="evenodd" d="' + contours.map((ring) => 'M' + ring.join(' ') + 'Z').join(' ') + '"'
+    el('plan').style.background = '#0b0e12'
+    el('floor').innerHTML =
+      shape +
+      ' fill="#233039"/>' +
+      shape +
+      ' fill="url(#grid)" stroke="#ba9b69" stroke-width=".4"/>' +
+      bridges
+        .map(
+          (b) =>
+            rect(b, '#48606a') +
+            Array.from({ length: 12 }, (_, i) =>
+              rect(
+                { ...b, w: 0.16, x: b.x + (i < 6 ? -1 : 1) * (b.w / 2 - (((i % 6) + 0.5) * b.run) / 6) },
+                '#798c8e',
+              ),
+            ).join(''),
+        )
+        .join('') +
+      doors.map((b) => rect({ ...b, [b.axis ? 'd' : 'w']: 0.42 }, '#d9af6a')).join('') +
+      walls
+        .map((b) =>
+          b.outer
+            ? ''
+            : b.kind === 'wall'
+              ? rect(b, '#090c10', '#5a5c5c')
+              : b.kind === 'seal'
+                ? rect(b, 'url(#gate)', '#de8971')
+                : b.kind === 'sill' || b.kind === 'pinnacle'
+                  ? ''
+                  : rect(b, '#635644', '#9a896f'),
+        )
+        .join('') +
+      vents.map((b) => rect(b, '#408675', '#84dcc7')).join('')
+    let team = 0,
+      target = 1
+    const colors = ['#88e1fa', '#ff9964']
+    function button(list, text, callback) {
+      const option = document.createElement('button')
+      option.innerHTML = text
+      option.onclick = () => {
+        callback()
+        draw()
+      }
+      el(list).append(option)
+    }
+    ;['Vanguard', 'Brood'].forEach((label, i) => button('side', label, () => (team = i)))
+    points.forEach((n, i) => button('wells', '<b>' + n.id + '</b>' + n.name, () => (target = i)))
+    for (const { bases } of openings) el('opening').add(new Option(bases.map((b) => b.name).join('  /  ')))
+    el('opening').onchange = draw
+    function draw() {
+      const { bases, routes } = openings[el('opening').selectedIndex]
+      for (const [id, value] of [
+        ['side', team],
+        ['wells', target],
+      ])
+        Array.from(el(id).children).forEach((button, i) =>
+          button.setAttribute('aria-pressed', String(i === value)),
+        )
+      const pair = routes[team * points.length + target]
+      el('paths').innerHTML = pair
+        .map(
+          (path, i) =>
+            '<polyline stroke="' +
+            colors[i] +
+            '" stroke-dasharray="' +
+            (i ? '1.35 1.25' : 'none') +
+            '" points="' +
+            path.join(' ') +
+            '"/>',
+        )
+        .join('')
+      el('names').innerHTML =
+        points
+          .map(
+            ({ id, x, z }, i) =>
+              '<g transform="translate(' +
+              x +
+              ' ' +
+              z +
+              ')"><circle r="3" fill="' +
+              (target === i ? '#ffda96' : '#191e23') +
+              '" stroke="#eccd8c" stroke-width=".35"/><text y=".98" fill="' +
+              (target === i ? '#121212' : '#eccd8c') +
+              '">' +
+              id +
+              '</text></g>',
+          )
+          .join('') +
+        bases
+          .map(
+            ({ x, z }, i) =>
+              '<g transform="translate(' +
+              x +
+              ' ' +
+              z +
+              ')"><rect width="5.6" height="5.6" x="-2.8" y="-2.8" transform="rotate(45)" fill="' +
+              (i === team ? colors[i] : '#151820') +
+              '" stroke="' +
+              colors[i] +
+              '" stroke-width=".3"/><text y="1" fill="' +
+              (i === team ? '#161513' : colors[i]) +
+              '">' +
+              (i ? 'B' : 'V') +
+              '</text></g>',
+          )
+          .join('')
+      el('readout').innerHTML = pair
+        .map((path, i) => {
+          const m = path.slice(1).reduce((n, [x, z], j) => n + Math.hypot(path[j][0] - x, path[j][1] - z), 0)
+          return (
+            '<div class="row" style="color:' +
+            colors[i] +
+            '"><i></i>' +
+            (i ? 'Alternate' : 'Direct') +
+            '<strong>' +
+            Math.round(m) +
+            ' m</strong></div>'
+          )
+        })
+        .join('')
+    }
+    draw()
+  </script>
+</html>

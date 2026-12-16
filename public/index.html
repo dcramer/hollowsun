@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The Hollow Sun — Multiplayer FPS / RTS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="preload" as="image" href="/art/orbital.png" />
+    <link
+      rel="preload"
+      as="font"
+      href="/@fontsource/anton/files/anton-latin-400-normal.woff2"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/ui.css" />
+    <link rel="stylesheet" href="/hud.css" />
+  </head>
+  <body>
+    <main id="menu">
+      <div id="cover"></div>
+      <canvas id="embers" aria-hidden="true"></canvas>
+      <section id="home">
+        <h1 aria-label="The Hollow Sun"><span>THE</span>HOLLOW<br />SUN<i aria-hidden="true"></i></h1>
+        <nav aria-label="Main menu">
+          <button id="quick">Quick play</button>
+          <button id="browse">Match browser</button>
+          <button id="guide">Field manual</button>
+          <button id="config">Settings</button>
+        </nav>
+      </section>
+      <footer>
+        <button id="profile" aria-label="Edit callsign">
+          <img src="/mark.svg" alt="" />
+          <span
+            ><b id="username"></b><i data-icon="edit"></i>
+            <small><span id="online">Connecting</span><span id="latency">— MS</span></small></span
+          >
+        </button>
+        <div class="row tools">
+          <span id="location">Kestrel Station <em>//</em> 5 v 5</span>
+          <button id="sound" title="Toggle audio" aria-label="Toggle audio"></button>
+          <button id="screen" title="Fullscreen" aria-label="Fullscreen" data-icon="expand"></button>
+        </div>
+      </footer>
+    </main>
+    <section id="battle" hidden>
+      <canvas id="world"></canvas>
+      <canvas id="hud"></canvas>
+      <div id="comm" hidden></div>
+      <div id="chat"></div>
+      <input id="message" maxlength="128" autocomplete="off" placeholder="Team message…" hidden />
+      <div id="board" hidden></div>
+      <div id="result" hidden></div>
+      <div id="touch" hidden></div>
+    </section>
+    <div id="overlay" hidden><article id="panel"></article></div>
+    <div id="toast" hidden></div>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

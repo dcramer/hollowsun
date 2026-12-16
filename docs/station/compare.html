@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <link rel="icon" href="data:," />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kestrel Station / The Hollow Sun</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #080c11;
+      color: #eeefea;
+      font:
+        16px system-ui,
+        sans-serif;
+    }
+    main {
+      width: min(calc(100% - 36px), 1440px, calc((100svh - 277px) * 16 / 9));
+      min-width: min(96%, 720px);
+      margin: 2.5vh auto;
+    }
+    header,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 13px;
+      gap: 6px;
+    }
+    h1 {
+      margin: 0;
+      font:
+        italic 900 22px/1.1 'Arial Narrow',
+        sans-serif;
+      letter-spacing: -0.9px;
+      text-transform: uppercase;
+    }
+    h1:before {
+      content: '';
+      display: inline-block;
+      background: #fa692c;
+      width: 0.8em;
+      height: 0.49em;
+      transform: skew(-22deg);
+      margin-right: 0.5em;
+      box-shadow:
+        0 -0.19em #080c11,
+        0 -0.31em #fa692c;
+    }
+    nav {
+      width: 100%;
+      gap: 4px 13px;
+    }
+    nav + nav {
+      border-top: 1px solid #293643;
+    }
+    nav::before {
+      content: attr(aria-label);
+      font: bold 11px monospace;
+      color: #8799a9;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+      width: 75px;
+    }
+    button {
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: none;
+      padding: 6px 2px;
+      color: #97a6b8;
+      cursor: pointer;
+      font:
+        600 14px system-ui,
+        sans-serif;
+    }
+    button[aria-pressed='true'],
+    button:hover {
+      color: #ff8e56;
+      border-color: currentColor;
+    }
+    figure {
+      margin: 0;
+      isolation: isolate;
+      position: relative;
+      aspect-ratio: 16/9;
+      --split: 50%;
+      overflow: hidden;
+    }
+    img,
+    input {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      inset: 0;
+    }
+    img#old {
+      clip-path: inset(0 calc(100% - var(--split)) 0 0);
+    }
+    input {
+      cursor: ew-resize;
+      opacity: 0;
+      margin: 0;
+      touch-action: none;
+    }
+    figure:focus-within {
+      outline: 2px solid #ff9d70;
+      outline-offset: 3px;
+    }
+    #handle {
+      position: absolute;
+      left: var(--split);
+      width: 2px;
+      top: 0;
+      height: 100%;
+      background: white;
+      box-shadow: 0 0 6px #0009;
+    }
+    #handle::before {
+      content: '‹ ›';
+      font: bold 22px/36px Arial;
+      position: absolute;
+      top: 48%;
+      left: -17px;
+      width: 36px;
+      text-align: center;
+      background: #f0f1ea;
+      color: #161920;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #0006;
+    }
+    small {
+      position: absolute;
+      top: 14px;
+      color: white;
+      background: #090e16d9;
+      padding: 8px 12px;
+      text-transform: uppercase;
+      font: 700 11px monospace;
+      letter-spacing: 1.5px;
+    }
+    #left {
+      left: 12px;
+    }
+    #right {
+      right: 12px;
+    }
+    footer {
+      justify-content: space-between;
+      color: #adc0cd;
+      font-size: 14px;
+      gap: 8px;
+      padding-top: 12px;
+    }
+    a {
+      color: #b1e6ff;
+      text-decoration: none;
+    }
+    @media (max-width: 880px) {
+      main {
+        width: 96%;
+        margin-top: 14px;
+      }
+      header {
+        gap: 5px;
+      }
+      nav {
+        gap: 10px;
+      }
+      button,
+      footer {
+        font-size: 12px;
+      }
+      small {
+        top: 6px;
+        padding: 5px 6px;
+        font-size: 10px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>Kestrel Station</h1>
+      <nav aria-label="Lighting"></nav>
+      <nav aria-label="Colony"></nav>
+      <nav aria-label="Station"></nav>
+      <nav aria-label="Field"></nav>
+    </header>
+    <figure>
+      <img id="current" src="hall.png" alt="Current" />
+      <img id="old" src="previous/hall.png" alt="Before" />
+      <small id="left">Before</small><small id="right">Current</small>
+      <div id="handle" aria-hidden="true"></div>
+      <input type="range" min="0" max="100" value="38" aria-label="Amount of previous view shown" />
+    </figure>
+    <footer>
+      <span>Drag or use arrow keys to compare staged WebGL frames.</span>
+      <a href="night-watch.mp4">Night watch · 16s ↗</a>
+      <a href="infestation.mp4">Colony · 18s ↗</a>
+      <a id="full" href="hall.png">Open full frame ↗</a>
+    </footer>
+  </main>
+  <script>
+    const lighting = {
+      lamp: 'Blackout',
+      front: 'Incoming beam',
+      gear: 'Reflections',
+      pressure: 'Pressure release',
+      cold: 'Cold vapor',
+      scope: 'Ammo',
+      reload: 'Reload',
+      mirror: 'Grid power',
+    }
+    const colony = {
+      creep: 'First contact',
+      mature: 'Spread',
+      cyst: 'Runner cyst',
+      wall: 'Bulkhead growth',
+      shadow: 'Darkness',
+      adaptation: 'Brood vision',
+      purged: 'Local purge',
+      wither: 'Supply cut',
+      reclaimed: 'Recovery',
+    }
+    const pairs = {
+      lamp: ['previous/lamp', 'Lamp off', 'Lamp on'],
+      pressure: ['previous/pressure', 'Closed', 'Venting'],
+      cold: ['previous/cold', 'Closed', 'Venting'],
+      scope: ['cuff', 'Cuff', 'Sights'],
+      reload: ['scope', 'Aiming', 'Reloading'],
+      mirror: ['sweep', 'Blackout', 'Drill online'],
+      creep: ['clean', 'Bare deck', '5.5 seconds'],
+      mature: ['seed', 'New Root', '15 seconds'],
+      cyst: ['clean', 'Bare deck', 'Living cyst'],
+      wall: ['stripped', 'Cleared', 'Infested'],
+      shadow: ['mature', 'Flashlight', 'Lights off'],
+      adaptation: ['shadow', 'Vanguard', 'Brood'],
+      purged: ['restored', 'Infested', 'Purged'],
+      wither: ['restored', 'Connected', '32s after cut'],
+      reclaimed: ['restored', 'Connected', '61s after cut'],
+    }
+    const views = {
+      hall: 'Bulkhead',
+      skyway: 'Skyway',
+      bridge: 'Cargo Bridge',
+      freight: 'Freight',
+      medlab: 'Med Lab',
+      optical: 'Uplink relay',
+      coolant: 'Coolant',
+      transit: 'Transit',
+      cargo: 'Cargo',
+      dock: 'Dock A',
+      bay: 'Hangar',
+      uplink: 'Uplink',
+    }
+    const earlier = {
+      vanguard: 'Vanguard',
+      skitter: 'Skitter',
+      ravager: 'Ravager',
+      spitter: 'Spitter',
+      luna: 'Luna',
+      behemoth: 'Behemoth',
+      fusion: 'Encounter',
+      reactor: 'Reactor',
+      biosphere: 'Biosphere',
+      flashlight: 'Flashlight',
+    }
+    const frame = document.querySelector('figure'),
+      slide = document.querySelector('input'),
+      navs = document.querySelectorAll('nav'),
+      buttons = new Map()
+    function show() {
+      frame.style.setProperty('--split', slide.value + '%')
+      document.querySelector('#left').hidden = slide.value < 14
+      document.querySelector('#right').hidden = slide.value > 86
+      slide.setAttribute(
+        'aria-valuetext',
+        slide.value +
+          '% ' +
+          document.querySelector('#left').textContent +
+          ', ' +
+          (100 - slide.value) +
+          '% ' +
+          document.querySelector('#right').textContent,
+      )
+    }
+    slide.oninput = show
+    for (const [i, items] of [lighting, colony, views, earlier].entries())
+      for (const [id, title] of Object.entries(items)) {
+        const button = document.createElement('button')
+        button.textContent = title
+        button.onclick = () => {
+          if (location.hash.slice(1) !== id) location.hash = id
+          for (const other of buttons.values()) other.setAttribute('aria-pressed', other === button)
+          const name = id + '.png'
+          document.querySelector('#current').src = name
+          document.querySelector('#current').alt = 'Current ' + title
+          const [left, before, after] = pairs[id] || ['previous/' + id, 'Before', 'Current']
+          document.querySelector('#left').textContent = before
+          document.querySelector('#right').textContent = after
+          document.querySelector('#old').src = left + '.png'
+          show()
+          document.querySelector('#old').alt = 'Previous ' + title
+          document.querySelector('#full').href = name
+        }
+        navs[i].append(button)
+        buttons.set(id, button)
+      }
+    const select = () => (buttons.get(location.hash.slice(1)) || buttons.get('hall')).click()
+    window.addEventListener('hashchange', select)
+    select()
+    show()
+  </script>
+</html>
