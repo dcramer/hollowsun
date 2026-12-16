@@ -77,6 +77,38 @@ try {
     }
     draw()
     view.hands.drawTime = 1
+    // Reuse one frozen scene so lighting, particles and camera motion
+    // cannot count towards the area covered by the moving film.
+    window.visorCoverage = () => {
+      const { quad, camera, u } = view.optics
+      function pixels(age, x, y, seed) {
+        u.stain.value.set(age, x, y, seed)
+        view.renderer.render(quad, camera)
+        frame.drawImage(canvas, 0, 0, innerWidth, innerHeight)
+        return frame.getImageData(0, 0, innerWidth, innerHeight).data
+      }
+      const clear = pixels(-1, 0, 0, 0)
+      function changed(...args) {
+        const hit = pixels(...args)
+        let count = 0
+        for (let i = 0; i < hit.length; i += 4)
+          if (
+            Math.max(
+              Math.abs(clear[i] - hit[i]),
+              Math.abs(clear[i + 1] - hit[i + 1]),
+              Math.abs(clear[i + 2] - hit[i + 2]),
+            ) >= 12
+          )
+            count++
+        return count / (innerWidth * innerHeight)
+      }
+      return {
+        direct: changed(0.24, 0, 0, 11),
+        side: changed(0.24, -0.7, 0.15, 2),
+        draining: changed(1.45, 0, 0, 11),
+        clear: changed(2.21, 0, 0, 11),
+      }
+    }
     window.sampleRoom = (mode) => {
       const power = mode === 'drill' || mode === 'brood'
       player.t = player.k = Number(mode === 'brood')
@@ -119,6 +151,14 @@ try {
     readings[mode] = await page.evaluate((mode) => window.sampleRoom(mode), mode)
     assert.deepEqual(errors, [])
     if (capture) await page.screenshot({ path: capture + '/' + mode + '.png' })
+    if (mode === 'drill') {
+      const coverage = await page.evaluate(() => window.visorCoverage())
+      console.log('Visor coverage', coverage)
+      assert.ok(coverage.direct > 0.55 && coverage.direct < 0.94)
+      assert.ok(coverage.side > 0.45 && coverage.side < 0.94)
+      assert.ok(coverage.draining > 0.02 && coverage.draining < coverage.direct * 0.75)
+      assert.equal(coverage.clear, 0)
+    }
   }
   console.table(readings)
   const { blackout, lantern, drill, brood } = readings

@@ -2,7 +2,8 @@ import * as T from '/three/build/three.module.min.js'
 import { bileSeconds } from './world.js'
 
 // A reusable film height field. R is the heavy moving sheet, G the bubbles
-// caught inside it and B the flecks that adhere to the glass as it drains.
+// caught inside it, B the flecks that adhere to the glass as it drains,
+// and A the smaller pockets of air suspended in the sheet.
 export function bileFilm() {
   const size = 512
   const data = new Uint8Array(size * size * 4)
@@ -62,6 +63,16 @@ export function bileFilm() {
       65 + random() * 175,
     )
   }
+  for (let i = 0; i < 185; i++) {
+    const x = random() * size,
+      y = random() * size
+    for (let j = 0; j < 8; j++) {
+      const a = random() * tau,
+        d = random() * 21
+      const r = j ? 0.6 + random() ** 3 * 2.8 : 1.5 + random() ** 4 * 6
+      bead(3, x + Math.cos(a) * d, y + Math.sin(a) * d, r, r, 0, 220)
+    }
+  }
   const texture = new T.DataTexture(data, size, size)
   texture.magFilter = T.LinearFilter
   texture.minFilter = T.LinearMipmapLinearFilter
@@ -76,73 +87,82 @@ export const visorGLSL = `
   uniform sampler2D film,bile;
   // One impact in coordinates relative to the helmet. The camera and
   // projection can move freely behind the glass, even while aiming.
-  vec3 smear(vec3 col,vec3 bloom,vec2 xy){
+  vec3 smear(vec3 col){
     float age=stain.x;
     if(age<0. || age>=${bileSeconds})return col;
     float t=age/${bileSeconds};
-    vec2 q=xy-stain.yz*vec2(.32,.21);
     float seed=stain.w;
-    float size=.82+.125*sin(seed*3.1);
-    q/=(.68+.32*smoothstep(0.,.085,age))*size;
-    float a=sin(seed*7.3)*.97;
+    // Spread across the faceplate, including on ultrawide displays. Use a
+    // separate, aspect-correct scale for the small drops stuck to the glass.
+    vec2 hit=stain.yz*vec2(.19,.15);
+    float spread=(.48+.52*smoothstep(0.,.095,age))*(1.+.045*sin(seed*2.3));
+    vec2 q=(p-.5-hit)/(vec2(2.36,2.56)*spread);
+    vec2 glass=(p-.5)*vec2(pixel.y/pixel.x,1.);
+    float a=sin(seed*7.3)*.76;
     mat2 spin=mat2(cos(a),sin(a),-sin(a),cos(a));
-    float pull=t*t*(1.3-.45*t);
-    vec3 ripple=textureLod(film,q*.72+seed*.3,2.).rgb-.5;
-    vec3 fine=textureLod(film,q*2.71+seed*.16,0.).rgb-.5;
-    vec2 uv=q+(.036*ripple.gb+.003*fine.gb);
-    vec2 flecks=(spin*(uv+vec2(0.,pull*.12)))*.87+.5;
+    float pull=t*t*(.9-.19*t);
+    vec3 ripple=textureLod(film,glass*.46+seed*.3,2.).rgb-.5;
+    vec3 fine=textureLod(film,glass*1.72+seed*.16,1.).rgb-.5;
+    vec2 uv=q+(.023*ripple.br+.003*fine.rb);
+    vec2 flecks=fract(spin*glass*1.15+vec2(seed*.37,pull*.14)+.5);
     // Thick columns fall first. Narrow tongues stretch along the glass,
     // leaving translucent trails behind the faster beads.
-    float lanes=textureLod(film,vec2(uv.x*.92+seed*.29,seed*.114),2.4).b;
-    float drag=.36+.71*lanes;
+    float lanes=textureLod(film,vec2(uv.x*2.25+seed*.29,seed*.114),3.5).b;
+    float drag=.27+.95*lanes;
     float shift=pull*drag;
     vec2 flowing=uv;
-    flowing.x+=sin(uv.y*19.+seed)*.012*t;
+    flowing.x+=sin(uv.y*29.+seed)*.009*t;
     flowing.y+=shift;
     flowing.y/=1.+t*.68;
     vec2 at=spin*flowing+.5;
-    vec2 liquid=textureLod(bile,at,.25).rg;
+    vec2 liquid=textureLod(bile,at,0.).rg;
     float beads=textureLod(bile,flecks,0.).b;
-    float thickness=max(liquid.r,beads*.74);
+    // Swirls in the fluid travel with the sheet. Tiny air pockets break
+    // up the dense centre, while the perimeter separates into fingers.
+    vec2 flow=flowing*vec2(1.45,1.);
+    float folds=textureLod(film,flow*2.4+seed*.11,1.4).b;
+    vec2 pockets=glass*.48+vec2(seed*.13,.59*pull*drag)+.008*ripple.rb;
+    float foam=textureLod(bile,fract(pockets),0.).a;
+    float sheet=liquid.r*(.53+.86*folds);
+    float thickness=max(sheet,beads*.69);
     // The sheet breaks into rivulets with different release times.
-    float lane=floor(q.x*17.);
+    float lane=floor(q.x*39.);
     float hash=fract(sin(lane*5.3+seed+1.)*767.31);
     float reach=max(0.,t-hash*.19);
-    float down=reach*reach*(.79+hash*.56);
-    float bottom=-.095-down;
-    float stem=(fract(q.x*17.)-.29-.39*hash)+.075*sin(q.y*37.+lane);
+    float down=reach*reach*(.51+hash*.33);
+    float bottom=-.06-down;
+    float stem=(fract(q.x*39.)-.29-.39*hash)+.075*sin(q.y*93.+lane);
     float width=.10+.11*hash;
-    float tip=length(vec2(stem*.77,(q.y-bottom)*7.4));
-    float tail=abs(stem)+.4*max(q.y-bottom,0.);
-    float stream=min(tip,max(tail,max(bottom-q.y,q.y+.084)*31.));
+    float tip=length(vec2(stem*.77,(q.y-bottom)*17.));
+    float tail=abs(stem)+.7*max(q.y-bottom,0.);
+    float stream=min(tip,max(tail,max(bottom-q.y,q.y+.05)*46.));
     float drip=sqrt(max(0.,1.-stream/width))*smoothstep(.006,.048,down);
     thickness=max(thickness,.95*drip*(1.-smoothstep(.129,.244,abs(q.x))));
-    float wet=thickness*(.9+.33*ripple.g+.1*fine.b);
-    vec2 slope=vec2(dFdx(wet),dFdy(wet))/max(.001,pixel.y)*.008;
-    float cover=smoothstep(.028,.16,wet)*(1.-smoothstep(.31,1.,t));
+    float bubbles=max(liquid.g,foam)*smoothstep(.14,.48,sheet);
+    float rim=smoothstep(.08,.36,bubbles)*(1.-smoothstep(.36,.64,bubbles));
+    float wet=thickness*(.98+.43*ripple.b+.115*fine.b)-.16*bubbles;
+    vec2 slope=vec2(dFdx(wet),dFdy(wet))/pixel.y*.019;
+    float cover=smoothstep(.028,.19,wet)*(1.-smoothstep(.35,1.,t));
     if(cover<.001)return col;
     vec3 n=normalize(vec3(-slope,1.));
-    vec2 offset=vec2(pixel.x/pixel.y,1.)*n.xy*(.027+wet*.019);
+    vec2 offset=vec2(pixel.x/pixel.y,1.)*n.xy*(.019+wet*.016);
     vec3 under=textureLod(sceneColor,p+offset,0.).rgb;
-    vec2 blur=vec2(.004,.003)*wet;
+    vec2 blur=vec2(.008,.012)*wet;
     under=.4*under+.15*(textureLod(sceneColor,p+offset+blur,0.).rgb+
       textureLod(sceneColor,p+offset-blur,0.).rgb+textureLod(sceneColor,p+offset+vec2(-blur.x,blur.y),0.).rgb+
       textureLod(sceneColor,p+offset+vec2(blur.x,-blur.y),0.).rgb);
-    float bubbles=liquid.g*smoothstep(.25,.68,liquid.r);
-    vec3 pulp=mix(vec3(.47,.49,.043),vec3(.082,.113,.008),smoothstep(.12,.92,wet));
+    vec3 pulp=mix(vec3(.47,.52,.051),vec3(.054,.091,.007),smoothstep(.14,.75,wet));
     vec3 scatter=textureLod(glow,.5+stain.yz*.24,0.).rgb+textureLod(glow,p*.54+.23,0.).rgb;
-    float light=clamp(.115+dot(scatter,vec3(.43,.47,.29))+dot(under,vec3(.21,.49,.17)),.115,1.15);
-    float glint=pow(max(0.,dot(n,normalize(vec3(-.35,.63,.69)))),15.);
+    float light=clamp(.155+dot(scatter,vec3(.43,.47,.29))+dot(under,vec3(.21,.49,.17)),.155,1.15);
+    float glint=pow(max(0.,dot(n,normalize(vec3(-.35,.63,.69)))),26.);
     float edge=1.-n.z;
-    vec3 shine=(glint*.97+edge*.24+bubbles*.13)*vec3(.83,.96,.49);
-    vec3 tinted=under*vec3(.67,.76,.21)*(.82-.48*wet)+light*(pulp*(.55+.72*bubbles)+shine);
-    return mix(col,tinted,cover*.81);
+    vec3 shine=(glint*1.45+edge*.23+rim*.18)*vec3(.89,.98,.63);
+    vec3 tinted=under*vec3(.66,.73,.18)*exp(-3.7*wet)+light*(pulp*(.72+.45*bubbles)+shine);
+    return mix(col,tinted,cover*mix(.72,.97,smoothstep(.16,.6,wet)));
   }
 
   vec3 throughGlass(vec3 col,vec3 bloom){
-    vec2 xy=p-.5;
-    xy.x*=pixel.y/pixel.x;
-    vec3 view=smear(col,bloom,xy);
+    vec3 view=smear(col);
     vec2 u=abs(2.*p-1.);
     if(max(u.x,u.y)<.72)return view;
     // A shallow curved, laminated seal, with a short return at each temple.
