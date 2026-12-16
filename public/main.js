@@ -23,6 +23,7 @@ import {
 } from './world.js'
 import { sound, volume } from './audio.js'
 import { defaultSteps } from './acoustics.js'
+import { reportTable, saveReport } from './report.js'
 const initial = {
   name: 'Nomad-' + (10 + Math.floor(Math.random() * 90)),
   sensitivity: 1,
@@ -120,6 +121,9 @@ function close() {
   back = null
   display.hidden = true
   panel.innerHTML = ''
+}
+export function closeFactionMenu() {
+  if (!display.hidden && !panel.classList.contains('report')) close()
 }
 function modal(title, content, prev = game ? pause : close, wide = false) {
   panel.className = wide ? 'wide' : ''
@@ -289,17 +293,31 @@ async function browse() {
 function create() {
   modal(
     'Private match',
-    '<p>5 vs 5 &nbsp; / &nbsp; Kestrel Station</p><label class="option">Fill empty slots with AI<input type="checkbox" id="bots" checked></label><label class="option">Ready check before each round<input type="checkbox" id="readyCheck" checked></label><p id="startRule"></p><div class="actions row">' +
+    `<p>5 vs 5 &nbsp; / &nbsp; Kestrel Station</p>
+     <label class="option">Fill empty slots with AI<input type="checkbox" id="bots" checked></label>
+     <label class="option">Swap sides after round one<input type="checkbox" id="sideSwap"></label>
+     <label class="option">Ready check before each round<input type="checkbox" id="readyCheck" checked></label>
+     <p id="startRule"></p><div class="actions row">` +
       button('continue', 'Continue', true) +
       '</div>',
     browse,
   )
   const rule = () => {
-    $('#startRule').textContent = !$('#readyCheck').checked
-      ? 'Start immediately. Players can join the match in progress.'
-      : $('#bots').checked
-        ? 'Invite friends before you ready up. AI fills open seats when everyone is ready.'
-        : 'Wait for five players on each side. The countdown starts when all ten are ready.'
+    $('#startRule').textContent = $('#sideSwap').checked
+      ? 'Switch factions for a second round with the same starting bays. Both rounds start with a ready check.'
+      : !$('#readyCheck').checked
+        ? 'Start immediately. Players can join the match in progress.'
+        : $('#bots').checked
+          ? 'Invite friends before you ready up. AI fills open seats when everyone is ready.'
+          : 'Wait for five players on each side. The countdown starts when all ten are ready.'
+  }
+  const ready = $('#readyCheck')
+  let previous = ready.checked
+  $('#sideSwap').onchange = () => {
+    if (!ready.disabled) previous = ready.checked
+    ready.disabled = $('#sideSwap').checked
+    ready.checked = ready.disabled || previous
+    rule()
   }
   $('#bots').onchange = $('#readyCheck').onchange = rule
   rule()
@@ -313,6 +331,7 @@ function create() {
       size: teamSize,
       bots: $('#bots').checked,
       readyCheck: $('#readyCheck').checked,
+      sideSwap: $('#sideSwap').checked,
       counts: [0, 0],
     })
 }
@@ -568,6 +587,7 @@ function deploy(r) {
     arena(r.size).name + ' &nbsp; ' + r.size + 'v' + r.size,
     '<small>Faction &nbsp; // &nbsp; ' +
       esc(r.code) +
+      (r.sideSwap ? ' &nbsp; // &nbsp; Side swap · Round ' + ((r.round || 1) % 2 ? 1 : 2) + ' of 2' : '') +
       '</small><div class="pick" id="teams"><button>Auto</button>' +
       teams
         .map((t, i) => '<button>' + t + '<small>' + r.counts[i] + ' / ' + r.size + '</small></button>')
@@ -688,6 +708,25 @@ export async function copyInvite() {
     window.prompt('Invite link', link)
   }
 }
+export function review() {
+  const reports = game.reports
+  if (!reports) return
+  const paired = game.info.sideSwap
+  const firstSide = paired ? game.p.t ^ ((game.state.round - reports[0].round) % 2) : game.p.t
+  modal(
+    reports.length > 1 ? 'Side swap report' : 'Round report',
+    reportTable(reports, firstSide, paired) +
+      '<div class="actions row">' +
+      button('exportReport', 'Save JSON') +
+      button('dismissReport', game.state.lobby ? 'Back to lobby' : 'Close', true) +
+      '</div>',
+    resume,
+    true,
+  )
+  panel.classList.add('report')
+  $('#exportReport').onclick = () => saveReport(reports, firstSide, paired)
+  $('#dismissReport').onclick = resume
+}
 export function pause() {
   const code = game.info.code
   modal(
@@ -700,7 +739,8 @@ export function pause() {
       game.info.size +
       ' &nbsp; // &nbsp; ' +
       code +
-      '</small><div class="option"><span>Match in progress</span>' +
+      '</small><div class="option">' +
+      (game.reports ? button('review', 'Last report') : '<span>Match in progress</span>') +
       button('invite', icon('copy') + 'Invite link') +
       '</div><div class="pick"><button id="outfit">' +
       (game.p.t ? 'Evolve' : 'Armory') +
@@ -713,6 +753,7 @@ export function pause() {
     resume,
   )
   $('#invite').onclick = copyInvite
+  if ($('#review')) $('#review').onclick = review
   $('#exit').onclick = () => leave()
   $('#options').onclick = settings
   $('#manual').onclick = manual

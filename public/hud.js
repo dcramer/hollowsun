@@ -28,6 +28,7 @@ import {
 } from './world.js'
 import { icon, $, esc, time } from './icons.js'
 import { prefs, pause } from './main.js'
+import { resultPanel } from './report.js'
 
 const cream = '#fff9e9',
   gold = '#ebc588',
@@ -46,8 +47,12 @@ export class HUD {
     const i = cell(this.g.map, p)
     return i >= 0 && this.chart.pixels.data[i * 4 + 3] < 255
   }
-  controls(on) {
+  controls() {
     const g = this.g
+    this.listeners?.abort()
+    this.listeners = new AbortController()
+    const signal = AbortSignal.any([g.stop.signal, this.listeners.signal])
+    const on = (el, event, fn) => el.addEventListener(event, fn, { signal })
     $('#comm').innerHTML =
       '<div id="lead"><button id="field">‹ &nbsp; Field &nbsp; [G]</button><div><strong id="energy"></strong><small id="income"></small></div></div><div id="actions">' +
       (g.info.team ? [...tools.slice(0, -1), 'runner', 'research'] : tools)
@@ -268,23 +273,14 @@ export class HUD {
     const result = $('#result'),
       end = state.end
     result.hidden = !end
-    if (end)
-      result.innerHTML =
-        '<div class="eyebrow">' +
-        (end.timeout ? 'Time expired' : 'Core destroyed') +
-        '</div><h2>' +
-        (end.winner < 0 ? 'Draw' : end.winner === p.t ? 'Victory' : 'Defeat') +
-        '</h2><p>' +
-        p.kills +
-        ' eliminations &nbsp; / &nbsp; ' +
-        p.deaths +
-        ' deaths &nbsp; / &nbsp; ' +
-        p.caps +
-        ' captures &nbsp; / &nbsp; ' +
-        p.deliveries +
-        ' fragments</p><small>Next round in ' +
-        timer(end.reset - state.time) +
-        's</small>'
+    if (end) {
+      if (this.resultRound !== state.round) {
+        this.resultRound = state.round
+        result.innerHTML = resultPanel(end, p, info.sideSwap)
+        result.scrollTop = 0
+      }
+      $('#resetClock').textContent = timer(end.reset - state.time) + 's'
+    }
   }
   text(s, x, y, size, c = cream, align = 'center', mono = false) {
     const a = this.ctx

@@ -98,6 +98,7 @@ export function start(
       bots: g?.bots ?? true,
       waiting: !!rooms.get(code)?.check,
       sideSwap: !!g?.sideSwap,
+      round: g?.round || 1,
       counts: g ? [g.count(0, true), g.count(1, true)] : [0, 0],
       time: g?.time || 0,
     }

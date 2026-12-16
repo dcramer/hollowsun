@@ -30,6 +30,8 @@ import {
   updateLab,
   updateLoadout,
   copyInvite,
+  closeFactionMenu,
+  review,
 } from './main.js'
 import { sound, atmosphere } from './audio.js'
 import { footfall } from './acoustics.js'
@@ -258,6 +260,7 @@ export class Battle {
     }
   }
   send(data) {
+    if (this.info?.sideSwap && this.state && data.type !== 'join') data.round = this.state.round
     if (this.ws.readyState === 1) this.ws.send(JSON.stringify(data))
   }
   destroy() {
@@ -430,6 +433,10 @@ export class Battle {
     const on = (el, event, fn) => el.addEventListener(event, fn, { signal: this.stop.signal })
     const canvas = this.canvas
     on($('#shareRoom'), 'click', copyInvite)
+    on($('#lastReport'), 'click', review)
+    on($('#result'), 'click', (e) => {
+      if (e.target.closest('button')) review()
+    })
     on($('#readyUp'), 'click', () => {
       const { lobby, round } = this.state
       if (lobby) this.send({ type: 'ready', round, ready: !lobby.ready.includes(this.p.id) })
@@ -604,7 +611,7 @@ export class Battle {
       if (e.pointerType === 'touch') release(e)
     })
     on(window, 'pointercancel', release)
-    this.hud.controls(on)
+    this.hud.controls()
   }
   sample() {
     const key = (k) => +this.keys.has(k)
@@ -652,6 +659,16 @@ export class Battle {
     this.map.contacts = m.players
     const p = m.players.find((q) => q.id === this.info.id),
       old = this.p
+    if (m.end || m.lobby) this.reports = m.end?.reports || m.lobby?.reports
+    if (old && old.t !== p.t) {
+      this.info.team = p.t
+      this.vision = false
+      this.lastEcho = null
+      closeFactionMenu()
+      if (this.typing) this.closeChat()
+      $('#chat').replaceChildren()
+      this.hud.controls()
+    }
     p.reloadAt = clock()
     const comm = m.teams[p.t].commander === p.id
     if (comm) {
@@ -871,7 +888,7 @@ export class Battle {
       } else if (event === 'command' && a === p.t) toast(c ? 'AI directing team' : b + ' took command', 1450)
     }
   }
-  lobby({ lobby, players, teams: status }) {
+  lobby({ lobby, players, teams: status, round }) {
     const roster = teams
       .map((team, t) => {
         const group = players.filter((q) => q.t === t)
@@ -901,7 +918,15 @@ export class Battle {
         return '<section><h3>' + team + '</h3><ol>' + rows.join('') + '</ol></section>'
       })
       .join('')
-    if (this.roster === roster && this.countdown === lobby.countdown) return
+    if (this.roster === roster && this.countdown === lobby.countdown && this.lobbyRound === round) return
+    this.lobbyRound = round
+    const paired = this.info.sideSwap
+    $('#stageLabel').textContent = paired
+      ? 'Side swap  //  Round ' + (round % 2 ? 1 : 2) + ' of 2'
+      : 'Kestrel Station  //  5 vs 5'
+    $('#stageTitle').textContent = paired ? 'Deploy as ' + teams[this.p.t] : 'Deployment'
+    $('#lastReport').hidden = !this.reports
+    $('#lastReport').textContent = this.reports?.length === 2 ? 'View both rounds' : 'View round report'
     this.roster = roster
     this.countdown = lobby.countdown
     $('#manifest').innerHTML = roster

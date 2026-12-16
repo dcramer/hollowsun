@@ -29,6 +29,8 @@ Run `npm ci` once after cloning. Then use `npm run play` to start a local game a
 
 Choose **Match Browser** to create a private 5v5. Use **Invite** in the [ready room](docs/station/ready-room.png) or **Esc → Invite link** in play. For a LAN game, open the host machine's LAN address before copying the link. Leave AI fill on to play with fewer than ten people. Turn it off to reserve all ten spots for people. Once both sides are full and every human is ready, a shared three-second countdown starts. Cancel ready or disconnect to stop the countdown. For immediate practice, turn off the ready check when creating the room.
 
+For a rematch, choose **Match Browser → Private match → Swap sides after round one**. Your squad stays together and [changes factions](docs/station/side-swap-lobby.png) on the same two starting bays. Ready up before each round. After the second game, choose **Compare rounds** on the results screen or **View both rounds** in the lobby. You can [compare scouting, income and base damage](docs/station/side-swap.png) and use **Save JSON** to keep the results. The next pair uses different starting bays.
+
 The Node process serves the browser client, the live room list at `/rooms` and the game socket at `/play`. It defaults to `0.0.0.0` and port `3000`. Set `HOST` and `PORT` to override either. For an internet host, use HTTPS with a reverse proxy that forwards WebSocket upgrades on `/play` to the same process. Rooms are held in memory. A private room code works as an invitation and anyone with the link can join a vacant slot.
 
 ## First match
