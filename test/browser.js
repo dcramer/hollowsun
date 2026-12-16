@@ -550,6 +550,60 @@ try {
   assert.equal(connections, 3)
   assert.deepEqual(errors, [])
   console.log('Passed private ready check, cancel and synchronized launch with AI')
+  // Serve another player from a different process address. They should
+  // play, rejoin and invite on the chosen host, keeping their local profile.
+  const other = start(0, '127.0.0.1')
+  await once(other, 'listening')
+  const guest = await browser.newPage({ viewport: { width: 1152, height: 648 } })
+  try {
+    const address = '127.0.0.1:' + server.address().port
+    const code = (await page.textContent('#shareRoom')).split(' ')[0]
+    const invite = 'http://' + address + '/?room=' + code
+    await page.click('#dismissReport')
+    guest.on('pageerror', (e) => errors.push(e.message))
+    await guest.addInitScript(() => {
+      localStorage.setItem('hollow-sun', JSON.stringify({ name: 'LanGuest' }))
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: (text) => (window.copied = text) },
+      })
+    })
+    await guest.goto('http://127.0.0.1:' + other.address().port)
+    await guest.click('#browse')
+    await guest.click('#direct')
+    await guest.fill('#address', address)
+    await guest.fill('#roomCode', 'ABCDEF' === code ? 'BCDEFG' : 'ABCDEF')
+    await guest.press('#roomCode', 'Enter')
+    await guest.waitForSelector('#connectionStatus.failure')
+    assert.match(await guest.textContent('#connectionStatus'), /Room unavailable/)
+    await guest.fill('#roomCode', code.toLowerCase())
+    await guest.click('#connect')
+    await guest.waitForSelector('#join')
+    assert((await guest.textContent('#panel')).includes(address))
+    assert.equal(game.players.filter((p) => !p.bot).length, 1)
+    const sockets = []
+    server.on('upgrade', (_, socket) => sockets.push(socket))
+    await guest.click('#join')
+    await guest.waitForSelector('#staging:visible', { timeout: 60000 })
+    await page.getByText('LanGuest', { exact: true }).waitFor()
+    const seat = game.players.find((p) => p.name === 'LanGuest')
+    assert.equal(seat.t, 1)
+    await guest.click('#shareRoom')
+    assert.equal(await guest.evaluate(() => window.copied), invite)
+    sockets[0].destroy()
+    await until(() => sockets.length === 2 && !seat.detached)
+    assert(game.players.includes(seat))
+    await guest.click('#readyUp')
+    await page.click('#readyUp')
+    await Promise.all([guest, page].map((tab) => tab.waitForSelector('#staging', { state: 'hidden' })))
+    assert.equal(game.players.filter((p) => !p.bot).length, 2)
+    assert.deepEqual(errors, [])
+    console.log(
+      'Passed direct IP, private lookup, shared lobby, invite target, reconnect and two-browser launch',
+    )
+  } finally {
+    await guest.close()
+    other.close()
+  }
 } finally {
   await browser.close()
   server.close()

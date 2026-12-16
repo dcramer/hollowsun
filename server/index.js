@@ -191,7 +191,12 @@ export function start(
       if (!p) {
         const code = m.code
         let size = typeof code === 'string' && Object.hasOwn(channels, code) ? channels[code] : 0
-        if (m.type !== 'join' || (!size && !codeOK(code))) return ws.close(4000, 'Invalid room')
+        if (!size && !codeOK(code)) return ws.close(4000, 'Invalid room')
+        if (m.type === 'lookup') {
+          send(ws, { type: 'lookup', room: info(code) })
+          return
+        }
+        if (m.type !== 'join') return ws.close(4000, 'Invalid room')
         room = rooms.get(code)
         const seat = m.ticket && tickets.get(m.ticket)
         if (m.ticket && (!seat || seat.room !== room || seat.deadline <= now))

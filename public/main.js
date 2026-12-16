@@ -24,6 +24,7 @@ import {
 import { sound, volume } from './audio.js'
 import { defaultSteps } from './acoustics.js'
 import { reportTable, saveReport } from './report.js'
+import { destination, lookup } from './servers.js'
 const initial = {
   name: 'Nomad-' + (10 + Math.floor(Math.random() * 90)),
   sensitivity: 1,
@@ -250,13 +251,23 @@ async function status() {
 status()
 setInterval(status, 10000)
 async function browse() {
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   modal(
     'Match browser',
-    '<div id="rooms"><small>Looking for matches…</small></div><div class="row actions">' +
+    '<div class="serverLine"><small>' +
+      (local ? 'Local server' : 'Connected server') +
+      '</small><strong>' +
+      esc(location.host) +
+      '</strong></div>' +
+      '<div id="rooms"><small>Looking for matches…</small></div>' +
+      (local ? '<small>To host on your network, run <b>npm run host</b> in the game folder.</small>' : '') +
+      '<div class="row actions">' +
+      button('direct', 'Join by IP') +
       button('enter', 'Join by code') +
       button('create', icon('add') + 'Private match', true) +
       '</div>',
   )
+  $('#direct').onclick = direct
   $('#enter').onclick = enter
   $('#create').onclick = create
   const rooms = await status()
@@ -334,6 +345,48 @@ function create() {
       sideSwap: $('#sideSwap').checked,
       counts: [0, 0],
     })
+}
+function direct() {
+  const controller = new AbortController()
+  modal(
+    'Join by IP',
+    `<form id="directForm">
+       <label for="address">Server IP or invite link</label>
+       <input type="text" id="address" placeholder="192.168.1.42:3000" autocomplete="off" spellcheck="false" required>
+       <label for="roomCode">Room code <small>Optional</small></label>
+       <input type="text" id="roomCode" placeholder="Frontline" maxlength="6" autocomplete="off" spellcheck="false">
+       <p id="connectionStatus" role="status">Leave the code blank for Frontline or paste a private invite above. Default port is 3000.</p>
+       <div class="actions row"><button class="btn hot" id="connect">Find match</button></div>
+     </form>`,
+    () => {
+      controller.abort()
+      browse()
+    },
+  )
+  const form = $('#directForm'),
+    address = $('#address'),
+    code = $('#roomCode'),
+    message = $('#connectionStatus')
+  address.focus()
+  form.onsubmit = async (event) => {
+    event.preventDefault()
+    const button = $('#connect')
+    if (button.disabled) return
+    button.disabled = address.readOnly = code.readOnly = true
+    message.classList.remove('failure')
+    try {
+      const target = destination(address.value, code.value)
+      message.textContent = 'Checking ' + new URL(target.origin).host + '…'
+      const room = await lookup(target, controller.signal)
+      if (form.isConnected) deploy(room)
+    } catch (e) {
+      if (!form.isConnected) return
+      message.classList.add('failure')
+      message.textContent = e.message
+      button.disabled = address.readOnly = code.readOnly = false
+      address.focus()
+    }
+  }
 }
 function enter() {
   modal(
@@ -587,6 +640,7 @@ function deploy(r) {
     arena(r.size).name + ' &nbsp; ' + r.size + 'v' + r.size,
     '<small>Faction &nbsp; // &nbsp; ' +
       esc(r.code) +
+      (r.origin ? ' &nbsp; // &nbsp; ' + esc(new URL(r.origin).host) : '') +
       (r.sideSwap ? ' &nbsp; // &nbsp; Side swap · Round ' + ((r.round || 1) % 2 ? 1 : 2) + ' of 2' : '') +
       '</small><div class="pick" id="teams"><button>Auto</button>' +
       teams
@@ -700,7 +754,7 @@ export function updateShop() {
   }
 }
 export async function copyInvite() {
-  const link = location.origin + '/?room=' + game.info.code
+  const link = game.origin + '/?room=' + encodeURIComponent(game.info.code)
   try {
     await navigator.clipboard.writeText(link)
     toast('Invite link copied')

@@ -1,6 +1,7 @@
 import { siteBoxes, workNear } from './fieldworks.js'
 import { MouseLook } from './look.js'
 import { Prediction } from './prediction.js'
+import { socketURL } from './servers.js'
 import { energize } from './power.js'
 import { View } from './render.js'
 import { HUD, tools } from './hud.js'
@@ -174,7 +175,8 @@ export class Battle {
       throw e
     }
   }
-  constructor(view, options, ready, leave) {
+  constructor(view, { origin = location.origin, ...options }, ready, leave) {
+    this.origin = origin
     this.map = view.map
     this.view = view
     this.acoustics = atmosphere(this.map)
@@ -196,9 +198,7 @@ export class Battle {
     this.timeout = setTimeout(() => leave('Connection timed out'), 15000)
   }
   connect(options, ready, leave) {
-    const ws = (this.ws = new WebSocket(
-      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play',
-    ))
+    const ws = (this.ws = new WebSocket(socketURL(this.origin)))
     ws.onopen = () => this.send({ type: 'join', gzip: typeof DecompressionStream === 'function', ...options })
     ws.onclose = (e) => {
       if (this.stop.signal.aborted || ws !== this.ws) return

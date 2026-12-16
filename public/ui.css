@@ -476,6 +476,46 @@ input[type='checkbox'] {
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+#panel .serverLine,
+#directForm label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.3;
+}
+#panel .serverLine {
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: #58e9ff0b;
+  border-left: 2px solid var(--blue);
+}
+#panel .serverLine strong {
+  color: var(--blue);
+  font:
+    14px Mono,
+    monospace;
+  overflow-wrap: anywhere;
+}
+#panel #rooms {
+  margin-top: 12px;
+}
+#panel #rooms + small b {
+  color: var(--blue);
+  text-transform: none;
+}
+#directForm label {
+  margin: 18px 0 8px;
+  font:
+    700 18px Cond,
+    sans-serif;
+  text-transform: uppercase;
+}
+#roomCode {
+  text-transform: uppercase;
+}
+#panel #connectionStatus.failure {
+  color: #ff965e;
+}
 #panel .room,
 .option {
   display: flex;
