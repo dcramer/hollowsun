@@ -6,7 +6,7 @@ A browser FPS/RTS for two teams of five. Marines buy equipment at an Armory. Bro
 
 ![A Ravager and a Vanguard at the Fusion well](docs/station/fusion.png)
 
-The **Field manual** on the title screen opens a [3D viewer](public/inspect.html) in the running game. Drag to turn a character, scroll to zoom and use the motion button to cycle through idle, running and crouching. **Weak points** shows critical hitboxes in orange and the marine's front visor in blue. Switch the station power and flashlight independently. Select the Vanguard’s utility to see its mount from behind.
+The **Field manual** on the title screen opens a [3D viewer](public/inspect.html) in the running game. Drag to turn a character, scroll to zoom and use the motion button to cycle through idle, running and crouching. On a Brood body, press it again for a slow [attack preview](docs/station/brood-attacks.mp4). **Weak points** shows critical hitboxes in orange and the marine's front visor in blue. Switch the station power and flashlight independently. Select the Vanguard’s utility to see its mount from behind.
 
 [Character portraits](docs/station/cast.png) · [Vanguard equipment](docs/station/utilities.png) · [Compare the previous and current WebGL scenes](docs/station/compare.html) · [Coolant intake](docs/station/coolant.png) · [Biosphere canopy](docs/station/biosphere.png) · [Reactor](docs/station/reactor.png)
 

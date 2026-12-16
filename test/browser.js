@@ -294,6 +294,9 @@ try {
     'Passed field cover, crouch, flashlight, both mouse chords, aimed fire, reloading, command and exit',
   )
   const rigs = await page.evaluate(async () => {
+    const { groundAt } = await import('/layout.js')
+    const { Appendages } = await import('/appendages.js')
+    const { brood } = await import('/world.js')
     const { armor, pose } = await import('/beasts.js')
     const T = await import('/three/build/three.module.min.js')
     const { primary } = await import('/armory.js')
@@ -321,6 +324,22 @@ try {
         }
       const bones = actor.userData.rig.bones
       const stats = { k, maxTurn: 0 }
+      if (k === 0) {
+        const hands = new Appendages({})
+        for (const side of [true, false]) {
+          const phase = 0.218
+          actor.userData.side = side
+          pose(actor, q, 0, phase, 1 / 30)
+          const claw = actor.userData.action.clawr1 ? 'clawr1' : 'clawl1'
+          const x = actor.userData.parts[claw].userData.rest.x
+          hands.attack((side ? 1 : -1) * brood[k].delay * (1 - phase), k)
+          hands.update({ fov: 59, aspect: 16 / 9 }, q, 1 / 30, 0, 1, 0, actor.userData)
+          const moving = hands.arms.filter((arm) => Math.abs(arm.model.rotation.z) > 0.2)
+          if (moving.length !== 1 || moving[0].direction * x >= 0)
+            throw Error('First person claw disagrees with ' + claw)
+        }
+        hands.dispose()
+      }
       const mesh = actor.children[0],
         v = new T.Vector3()
       if (!q.t) {
@@ -345,7 +364,9 @@ try {
           q.vz = q.walk * Math.cos(t * 3.1)
           q.dash = t > 1.1 && t < 1.46
           q.pitch = 0.15 * Math.sin(t * 5)
-          pose(actor, q, t, Math.max(0, Math.sin(t * 9)), 1 / hz)
+          const swing = q.t ? t / brood[k].delay : 0
+          actor.userData.side = Math.floor(swing) % 2 === 1
+          pose(actor, q, t, swing % 1, 1 / hz)
           actor.updateMatrixWorld(true)
           for (const [i, bone] of bones.entries()) {
             if (!bone.matrixWorld.elements.every(Number.isFinite))
@@ -372,6 +393,25 @@ try {
           }
         }
       }
+      // Test both sides and oblique approaches on the steepest station
+      // grade. Measure settled pads after IK, not just the target curve.
+      if (k !== 3) {
+        const deck = { bridges: [{ x: 0, z: 0, w: 22, d: 6, h: 3.2, run: 10 }] }
+        const root = actor.position.set(-5, 1.92, 0)
+        Object.assign(q, { x: root.x, y: root.y, z: root.z, walk: 0, crouch: 0, pitch: 0, ground: true })
+        stats.padError = 0
+        for (let n = 0; n < 16; n++) {
+          q.yaw = (n * Math.PI) / 8
+          actor.rotation.y = actor.userData.yaw = -q.yaw
+          for (let j = 0; j < 60; j++) pose(actor, q, j / 60, 0, 1 / 60, deck)
+          actor.updateMatrixWorld(true)
+          for (const ankle of bones.filter((b) => /^(front|rear)[lr]2$/.test(b.name))) {
+            ankle.getWorldPosition(v)
+            const error = v.y - groundAt(deck, v.x, v.z) - ankle.userData.rest.y
+            stats.padError = Math.max(stats.padError, Math.abs(error))
+          }
+        }
+      }
       answer.push(stats)
     }
     return answer
@@ -379,6 +419,7 @@ try {
   assert.equal(rigs.length, 6)
   for (const rig of rigs) {
     // A snapped joint or a pennant hanging through the floor should fail.
+    if (rig.k !== 3) assert(rig.padError < 0.035, JSON.stringify(rig))
     assert(rig.maxTurn < 31, JSON.stringify(rig))
     assert(rig.low[0] > -0.18 && rig.low[1] > 0.4, JSON.stringify(rig))
   }

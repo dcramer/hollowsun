@@ -31,7 +31,8 @@ const map = arena()
 const state = { players: [camera], buildings: [], points: map.points, effects: [], time: 0 }
 const prefs = { quality: 1, shake: false }
 const names = [...brood.map((b) => b.name), 'Vanguard']
-const actions = ['Idle', 'Run', 'Crouch']
+const actions = ['Idle', 'Run', 'Crouch', 'Attack']
+let attackStart = 0
 let index = 5,
   turn = -0.51,
   zoom = 1,
@@ -189,7 +190,8 @@ function init() {
   el('#zones').onclick = () => showZones(el('#zones').getAttribute('aria-pressed') !== 'true')
   el('#power').onclick = () => power(el('#power').getAttribute('aria-pressed') !== 'true')
   el('#motion').onclick = () => {
-    mode = (mode + 1) % actions.length
+    mode = (mode + 1) % (index === 5 ? 3 : actions.length)
+    attackStart = state.time
     el('#motion').textContent = actions[mode]
   }
   el('#reset').onclick = () => {
@@ -212,6 +214,12 @@ function frame(now) {
   last = now
   const q = state.players[1]
   state.time += dt
+  // Slow each attack to one second, alternating sides between takes.
+  const elapsed = state.time - attackStart
+  q.swing =
+    mode === 3
+      ? Math.max(0, 1 - (elapsed % 1.3)) * brood[index].delay * (Math.floor(elapsed / 1.3) % 2 ? -1 : 1)
+      : 0
   q.yaw = turn
   q.walk = mode === 1 ? 4.3 : 0
   q.crouch = +(mode === 2)

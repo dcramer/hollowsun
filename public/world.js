@@ -804,21 +804,29 @@ export function spotted(map, observers, target) {
   }
   return false
 }
-// The cardinal normal also orients the six feet in the other players' views.
-// A gap just wider than the collision radius lets a runner hold a stone face.
+// Encode the actual outward normal in quarter turns, preserving the old
+// cardinal codes. The feet and server rig pivot at the point of contact.
 export function perch(map, p) {
   if (!p.t || p.k !== 0 || p.dash > 0 || inDuct(map, p)) return 0
+  let nearest = 0.53,
+    normal = 0
   for (const b of map.walls) {
     if ((b.kind !== 'wall' && b.kind !== 'sill') || !inBox(b, p.x, p.z, 0.53)) continue
-
-    if (b.ux !== undefined) {
-      const front = (p.z - b.z) * b.ux - (p.x - b.x) * b.uz > 0 ? 1 : -1
-      return Math.abs(b.uz) > Math.abs(b.ux) ? (b.uz * front < 0 ? 1 : 3) : b.ux * front > 0 ? 2 : 4
-    }
-    if (Math.abs(p.x - b.x) >= b.w / 2 + 0.28) return p.x > b.x ? 1 : 3
-    if (Math.abs(p.z - b.z) >= b.d / 2 + 0.28) return p.z > b.z ? 2 : 4
+    const c = b.ux ?? 1,
+      s = b.uz ?? 0
+    const u = (p.x - b.x) * c + (p.z - b.z) * s
+    const v = (p.z - b.z) * c - (p.x - b.x) * s
+    const end = Math.abs(u) - b.w / 2,
+      face = Math.abs(v) - b.d / 2
+    const gap = Math.max(end, face)
+    if (gap < 0.28 || gap >= nearest) continue
+    nearest = gap
+    const nx = end >= face ? Math.sign(u) * c : -Math.sign(v) * s
+    const nz = end >= face ? Math.sign(u) * s : Math.sign(v) * c
+    normal = 2 - (Math.atan2(nx, nz) * 2) / Math.PI || 4
   }
-  return 0
+  if (normal) p.grip = nearest
+  return normal
 }
 export function move(map, p, dt, first = true) {
   if (p.morph) return

@@ -1,3 +1,5 @@
+import { fitPad } from './footing.js'
+import { groundAt } from './layout.js'
 import { poseCore } from './posture.js'
 import * as T from '/three/build/three.module.min.js'
 import { sculpt } from './sculpt.js'
@@ -105,7 +107,19 @@ const upperRot = new T.Quaternion(),
   toeRot = new T.Quaternion()
 const toeAxis = new T.Vector3(1, 0, 0)
 const toePitch = new T.Quaternion()
-function plant(bones, k, j, d, attack, dt) {
+const swingEuler = new T.Euler()
+const swingRotation = new T.Quaternion()
+// A pounce or wingbeat can overlap the fastest part of the strike.
+// Bound their combined angular speed, including after a missed packet.
+function followJoint(bone, dt, x, y, z) {
+  swingRotation.setFromEuler(swingEuler.set(x, y, z))
+  if (dt) bone.quaternion.rotateTowards(swingRotation, dt * 24)
+  else bone.quaternion.copy(swingRotation)
+}
+const tilt = new T.Quaternion(),
+  normal = new T.Vector3(),
+  up = new T.Vector3(0, 1, 0)
+function plant(bones, k, j, d, dt, deck, rootPosition) {
   const [root] = bones,
     hip = bones[j],
     knee = bones[j + 1],
@@ -134,7 +148,20 @@ function plant(bones, k, j, d, attack, dt) {
     stepPos.x += blend * side * Math.max(0, 0.208 - side * stepPos.x)
     stepPos.z -= blend * Math.max(0, stepPos.z - hipPos.z - 0.031)
   }
-  if (k === 1 && hip.name.startsWith('front')) stepPos.z -= attack * 0.124
+  const brace = d.action?.[ankle.name]
+  if (brace) {
+    stepPos.x += brace[0]
+    stepPos.y += brace[1]
+    stepPos.z += brace[2]
+  }
+  const planted = weight > 0.38 && pad[1] < 0.003 && !d.special && !brace
+  const yaw = d.yaw || 0
+  const slope = fitPad(deck, rootPosition, yaw, stepPos, ankle.userData, planted)
+  toePitch.setFromAxisAngle(toeAxis, pad[3] * weight * d.forward)
+  if (slope) {
+    normal.set(-slope * Math.cos(yaw), 1, -slope * Math.sin(yaw)).normalize()
+    toePitch.premultiply(tilt.setFromUnitVectors(up, normal))
+  }
   const upper = knee.position.length(),
     shin = ankle.position.length()
   lower.subVectors(stepPos, hipPos)
@@ -163,10 +190,7 @@ function plant(bones, k, j, d, attack, dt) {
   kneeRot.copy(jointRotation).invert()
   jointRotation.setFromUnitVectors(rest.copy(ankle.position).normalize(), lower.normalize())
   kneeRot.multiply(jointRotation)
-  toeRot
-    .copy(jointRotation)
-    .invert()
-    .multiply(toePitch.setFromAxisAngle(toeAxis, pad[3] * weight * d.forward))
+  toeRot.copy(jointRotation).invert().multiply(toePitch)
   // The knee pole becomes unstable close to full extension. Keep a
   // continuous angular limit across frame rates during direction reversals.
   const blend = 1 - Math.exp(-dt * 46)
@@ -179,12 +203,14 @@ function plant(bones, k, j, d, attack, dt) {
     if (angle > 0.00001) bone.quaternion.slerp(goal, Math.min(blend, (dt * 24) / angle))
   }
 }
-export function pose(g, q, time, attack, dt) {
+export function pose(g, q, time, attack, dt, map) {
   const d = g.userData,
     bones = d.rig.bones,
     parts = d.parts
   const k = q.t ? q.k : 5
-  poseCore(d, q, time, attack, dt)
+  poseCore(d, q, time, attack, dt, map)
+  const deck =
+    map && q.ground && !q.cling && !q.dash && Math.abs(q.y - groundAt(map, q.x, q.z)) < 0.15 ? map : null
   const { keys, poseWeight: stride, breath, power, duck } = d
   const still = 1 - stride
   if (k === 5) {
@@ -208,22 +234,29 @@ export function pose(g, q, time, attack, dt) {
     const lr = i ? 'r' : 'l',
       sign = i ? 1 : -1
     if (k === 0) {
-      const stroke = d.side === i ? attack : 0
-      parts['claw' + lr + '0'].rotation.set(
-        0.526 * stroke + 0.072 * Math.sin(time * 4 + i) + keys['claw' + lr + '0'][0] * stride,
-        -sign * (0.746 * stroke - 0.31 * power),
-        0,
-      )
-      parts['claw' + lr + '1'].rotation.x = stroke * 0.416 + keys['claw' + lr + '1'][0] * stride
+      for (const joint of ['claw' + lr + '0', 'claw' + lr + '1']) {
+        const r = d.action?.[joint]
+        const root = joint.endsWith('0')
+        followJoint(
+          parts[joint],
+          dt,
+          (r?.[0] || 0) + keys[joint][0] * stride + (root ? 0.072 * Math.sin(time * 4 + i) : 0),
+          (r?.[1] || 0) + (root ? sign * 0.31 * power : 0),
+          r?.[2] || 0,
+        )
+      }
     }
     if (k === 3) {
       for (const name of ['wing', 'tip', 'train', 'palp', 'hook']) {
         const r = keys[name + lr]
+        const push = d.action?.[name + lr]
         const resting = name === 'train' ? -0.472 : name === 'wing' ? -0.34 * sign : 0
-        parts[name + lr].rotation.set(
-          r[0] * stride + (name === 'train' ? resting * still : 0) + (name === 'hook' ? attack * 0.82 : 0),
-          r[1] * stride + (name === 'wing' ? resting * still : 0),
-          r[2] * stride,
+        followJoint(
+          parts[name + lr],
+          dt,
+          r[0] * stride + (name === 'train' ? resting * still : 0) + (push?.[0] || 0),
+          r[1] * stride + (name === 'wing' ? resting * still : 0) + (push?.[1] || 0),
+          r[2] * stride + (push?.[2] || 0),
         )
       }
       continue
@@ -232,7 +265,7 @@ export function pose(g, q, time, attack, dt) {
       const hip = parts[leg + lr + '0']
       if (!hip) continue
       const j = bones.indexOf(hip)
-      plant(bones, k, j, d, attack, dt)
+      plant(bones, k, j, d, dt, deck, g.position)
     }
   }
 }

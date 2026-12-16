@@ -130,7 +130,8 @@ export function transfers() {
   ink.anisotropy = 8
   return ink
 }
-export const ink = transfers()
+// The offline Blender rig exporter only needs geometry.
+export const ink = typeof document === 'undefined' ? null : transfers()
 export function marking(parent, light, x, y, z, w, h, index, ry = 0, rx = 0) {
   const geo = new T.PlaneGeometry(w, h)
   const uv = geo.attributes.uv

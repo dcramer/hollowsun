@@ -1,5 +1,5 @@
 import * as T from '/three/build/three.module.min.js'
-import { strike } from './motion.js'
+import { strike, combatPose } from './motion.js'
 import data from './art/limbs.js'
 import { finishGLSL, shellGLSL } from './finish.js'
 import { textureAsset } from './assets.js'
@@ -155,9 +155,10 @@ export class Appendages {
     this.age = this.castAge = 1
     this.run = this.phase = this.sway = 0
   }
-  attack() {
-    this.side = 1 - this.side
-    this.age = 0
+  attack(swing, k) {
+    this.attackKind = k
+    this.side = swing ? +(swing > 0) : 1 - this.side
+    this.age = swing ? Math.max(0, brood[k].delay - Math.abs(swing)) : 0
   }
   update(cam, p, dt, now, motion, seconds, gait) {
     const k = p.k
@@ -170,13 +171,14 @@ export class Appendages {
       this.material.uniforms.organ.value = skins[k]
       this.material.uniforms.membrane.value = [0.26, 0.34, 1, 0.85, 0.06][k]
       this.angle = p.yaw
-      if (this.age > 0) this.age = 1
+      if (this.attackKind !== k) this.age = 1
     }
     const wave = seconds % 3.85
     this.material.uniforms.glimpse.value = p.vision ? 1 - ease(wave, 0.03, 2.66) : 0
     this.material.uniforms.breath.value = Math.sin(now * (p.hp < p.max * 0.5 ? 6.45 : 3.09))
     const hitPhase = clamp(this.age / brood[k].delay, 0, 1)
     const attack = strike(k, hitPhase)
+    const gesture = combatPose(this, k, hitPhase)
     const power = Math.sin(Math.PI * clamp(this.castAge / 0.54, 0, 1))
     this.age += dt
     this.castAge += dt
@@ -201,16 +203,21 @@ export class Appendages {
       const stride = motion * d * this.run * clamp(gait.keys.body[0] * [54, 23, 15, 34, 10][k], -1, 1)
       const reach = climb * d * Math.sin(this.phase * 1.3)
       const settle = motion * this.landing
-      const release =
-        k === 0 && this.side === i ? Math.sin(Math.PI * hitPhase) * Math.sin(2 * Math.PI * hitPhase) : 0
-      const bite = (k === 0 ? +(this.side === i) : 1) * attack
+      // The rig names its positive X limbs "l". The first view limb is
+      // placed at negative X, so the mirrored strike belongs to it.
+      const lr = i ? 'l' : 'r'
+      const sweeping = k === 0 && (this.side ? lr === 'r' : lr === 'l')
+      const release = sweeping ? Math.sin(Math.PI * hitPhase) * Math.sin(2 * Math.PI * hitPhase) : 0
+      const bite = k !== 0 || sweeping ? attack : 0
       const arc = [0.41, 0.47, 0.11, 0.14, 0.115][k] * bite
       const distance = k === 2 ? 0.049 * bite : -0.086 * bite
       const rise = [0.18, 0.09, 0.138, 0.06, 0.28][k] * bite
       const dip = [0.13, 0.04, 0.07, 0.25, 0.31][k] * power
       model.scale.set(d * size, size, size * 0.69)
       model.position.set(
-        -d * (width * 0.5 - size * (0.36 + arc - 0.085 * power)) + this.sway * 0.009 * motion,
+        (gesture?.body[0] || 0) * 0.46 -
+          d * (width * 0.5 - size * (0.36 + arc - 0.085 * power)) +
+          this.sway * 0.009 * motion,
         height *
           (-0.321 +
             0.013 * stride +
@@ -219,9 +226,11 @@ export class Appendages {
             0.063 * settle +
             0.054 * this.leap -
             0.079 * release) +
-          size * (rise - dip - 0.33 * load),
+          size * (rise - dip - 0.33 * load) +
+          (gesture?.body[1] || 0) * 0.35,
         -0.64 +
           distance +
+          (gesture?.body[2] || 0) * 0.5 +
           0.018 * stride +
           0.019 * breath -
           0.063 * this.leap -
@@ -237,6 +246,12 @@ export class Appendages {
       bones[1].rotation.z = 0.027 * breath + (k === 0 ? 0.22 : 0.07) * bite
       bones[2].rotation.z = (k === 1 ? 0.42 : -0.23) * bite + 0.026 * breath
       bones[2].rotation.y = beat * 1.43 + 0.27 * power
+      const joint = gesture?.[['claw' + lr + '0', 'jaw', 'tail2', 'hook' + lr, 'head'][k]]
+      if (joint) {
+        bones[1].rotation.x += joint[0] * 0.4
+        bones[2].rotation.z += d * joint[0] * 0.34
+        bones[2].rotation.y += joint[1] * 0.45
+      }
     }
   }
   dispose() {

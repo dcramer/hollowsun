@@ -127,3 +127,24 @@ test('Eclipse and shield failure release the full Skitter siege damage', () => {
   game.time = siegeTime
   assert.equal(damage(), 100)
 })
+
+test('Attack side, remaining time and grip survive a missing event packet and reset on spawn', () => {
+  const { game, alien: p } = pair()
+  const clock = () =>
+    game
+      .snapshot()
+      .players.find((row) => row[0] === p.id)
+      .slice(-2)
+  game.fire(p)
+  game.snapshot()
+  p.cool = 0.17
+  p.cling = 1
+  p.grip = 0.43
+  assert.deepEqual(clock(), [0.17, 0.43])
+  game.fire(p)
+  assert(clock()[0] < 0)
+  game.spawn(p)
+  assert.deepEqual(clock(), [0, 0])
+  game.fire(p)
+  assert(clock()[0] > 0)
+})

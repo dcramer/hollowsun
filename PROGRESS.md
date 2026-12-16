@@ -1,5 +1,22 @@
 # The Hollow Sun playtest ledger
 
+## Combat motion and squad movement · 2026-12-15
+
+- [x] Rebuilt the [six Blender rigs](art/poses/README.md) on the current models and exported 16 actions. Reopening the saved scene produced the same animation file byte for byte. The [field manual clip](docs/station/brood-attacks.mp4) shows the five attacks in slow motion from two angles.
+- [x] Matched the first-person claw to the attacking limb and carried the attack phase in snapshots. On ramps, feet adjust to local height and the body follows the grade. Wall poses use the surface normal and actual distance to the face. The server applies the same body adjustments to hit regions. The browser test checks the five grounded rigs at 16 angles on a 32% incline, with a 35 mm limit on settled ankle height error.
+- [x] Shooters can return fire on the way to cover. A failed scout can help retake a second rig and try another crossing. Opening routes now account for the team's own starting bay. See [squad decisions](DESIGN.md#field-decisions).
+- [x] Passed 152 tests, Chromium on hardware WebGL at 30, 60 and 144 Hz animation timesteps, and the multiplayer tests with 30–174 ms simulated round trips. The eight-second socket load check delivered 15 updates per second to each of ten clients. The eleventh was turned away.
+
+[36 bot matches](docs/station/field-tactics.jsonl) covered the nine opening pairs on each of four layouts. Replay with `node test/balance.js 36 6228 matrix`. Vanguard won 21 games and Brood won 15. There were 34 base destructions and two time limits. Median duration was about 21 minutes.
+
+| Vanguard wins by start | Dock B | Med Lab |
+| --- | ---: | ---: |
+| Dock A | 5/9 | 3/9 |
+| Uplink | 8/9 | 5/9 |
+
+- [ ] Check Uplink against Dock B and Dock A against Med Lab in human 5v5 with sides swapped. Compare time to scout the opposing bay and first core damage. Vanguard led in kills in 30 games but led in production in only 13. One game per strategy and layout combination leaves substantial uncertainty.
+- [ ] Inspect foot contact in moving crowds and at catwalk edges. The ramp test measures settled poses. The contact tests check directional melee traces against animated hit regions, which still approximate the full claw path.
+
 ## Field tactics · 2026-12-15
 
 - [x] Added continuous turns, short visual memory, flanking pairs, pack ambushes, retreats behind cover and research responses to visible equipment. [Six new tests](test/tactics.test.js) exercise these decisions, including a target disappearing behind a wall.

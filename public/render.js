@@ -1,5 +1,5 @@
 import { water } from './water.js'
-import { strike, sampleAction } from './motion.js'
+import { syncCycle, sampleAction } from './motion.js'
 import { collapse } from './fallen.js'
 import { Hands } from './firstperson.js'
 import { kick } from './handling.js'
@@ -468,7 +468,11 @@ export class View {
         this.scene.add(g)
         this.actors.set(q.id, g)
       }
-      if (!g.visible) g.position.set(q.x, q.y, q.z)
+      if (!g.visible) {
+        g.position.set(q.x, q.y, q.z)
+        g.userData.phase = undefined
+        g.userData.lastPose = null
+      }
       g.visible = comm
         ? !q.unseen
         : q.id !== me.id &&
@@ -485,7 +489,8 @@ export class View {
       const low = comm && this.zoom < 2
       g.userData.lod.visible = low
       g.children[0].visible = !low
-      const lead = comm ? 0 : clamp(clock - (state.received ?? clock), 0, 0.045)
+      const elapsed = comm ? 0 : clamp(clock - (state.received ?? clock), 0, 0.1)
+      const lead = Math.min(elapsed, 0.045)
       const tx = q.x + (q.vx || 0) * lead,
         tz = q.z + (q.vz || 0) * lead
       scratch.set(tx, q.y + (q.vy || 0) * lead, tz)
@@ -498,8 +503,8 @@ export class View {
       if (q.cling) {
         const azimuth = ((2 - q.cling) * Math.PI) / 2
         turnPose.set(Math.PI / 2, azimuth, 0, 'YXZ')
-        scratch.x -= 0.32 * Math.sin(azimuth)
-        scratch.z -= 0.32 * Math.cos(azimuth)
+        scratch.x -= (q.grip || 0.32) * Math.sin(azimuth)
+        scratch.z -= (q.grip || 0.32) * Math.cos(azimuth)
       } else turnPose.set(0, g.userData.yaw, 0, 'YXZ')
       g.position.lerp(scratch, 1 - Math.exp(-dt * 22))
       wallPose.setFromEuler(turnPose)
@@ -508,13 +513,15 @@ export class View {
       g.userData.wasClimbing = q.cling || g.quaternion.angleTo(wallPose) > 0.012
       g.userData.contact.visible = !q.cling && q.ground
       g.userData.skill = Math.max(0, (g.userData.skill || 0) - dt * 1.7)
-      g.userData.bite = Math.max(0, (g.userData.bite || 0) - dt / brood[q.k].delay)
+
       if (!low) {
         if (q.cycle != null && g.userData.cycleAt !== state.time) {
-          g.userData.phase = q.cycle
+          g.userData.phase = syncCycle(g.userData.phase, q.cycle)
           g.userData.cycleAt = state.time
         }
-        pose(g, q, state.time + lead, q.t ? strike(q.k, 1 - g.userData.bite) : 0, dt)
+        const phase = q.swing ? clamp(1 - (Math.abs(q.swing) - elapsed) / brood[q.k].delay, 0, 1) : 0
+        g.userData.side = q.swing > 0
+        pose(g, q, state.time + lead, phase, dt, this.map)
       }
 
       if (q.t) {

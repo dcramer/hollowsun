@@ -1,7 +1,6 @@
 import { Object3D, Matrix4, Vector3 } from 'three'
 import skeletons from '../art/orbit/bones.json' with { type: 'json' }
 import { poseCore } from '../public/posture.js'
-import { strike } from '../public/motion.js'
 import { regions } from '../public/zones.js'
 import { brood, ability } from '../public/world.js'
 
@@ -66,7 +65,7 @@ export function resetPose(p) {
 export function posePhase(p) {
   return rigs.get(p)?.phase
 }
-export function updatePose(p, seconds, dt) {
+export function updatePose(p, seconds, dt, map) {
   const k = p.t ? p.k : 5
   let d = rigs.get(p)
   if (!d || d.k !== k) d = rig(p, k)
@@ -75,13 +74,14 @@ export function updatePose(p, seconds, dt) {
   if (p.cling) {
     const angle = ((2 - p.cling) * Math.PI) / 2
     root.rotation.set(Math.PI / 2, angle, 0, 'YXZ')
-    root.position.x -= 0.32 * Math.sin(angle)
-    root.position.z -= 0.32 * Math.cos(angle)
+    root.position.x -= (p.grip || 0.32) * Math.sin(angle)
+    root.position.z -= (p.grip || 0.32) * Math.cos(angle)
   } else root.rotation.set(0, -p.yaw, 0, 'YXZ')
   d.skill = p.cd ? Math.max(0, 1 - 1.7 * (ability(p).cd - p.cd)) : 0
   d.side = p.swingSide
-  const bite = p.t && p.cool ? strike(k, 1 - p.cool / brood[k].delay) : 0
-  poseCore(d, p, seconds, bite, dt)
+  const bite = p.t && p.cool ? 1 - p.cool / brood[k].delay : 0
+  if (map) d.map = map
+  poseCore(d, p, seconds, bite, dt, d.map)
   root.updateMatrixWorld()
   for (const volume of d.volumes) volume.inverse.copy(volume.joint.matrixWorld).invert()
   d.x = p.x

@@ -93,6 +93,8 @@ function player([
   purge,
   walking,
   cycle,
+  swing,
+  grip,
 ]) {
   return {
     id,
@@ -153,6 +155,8 @@ function player([
     purge,
     walking,
     cycle,
+    swing,
+    grip,
   }
 }
 const screenPoint = (e) => ({ x: e.clientX, y: e.clientY })
@@ -747,12 +751,7 @@ export class Battle {
       } else if (event === 'spit') {
         const unit = m.players.find((q) => q.id === a) || m.buildings.find((q) => q.id === a)
         if (!unit || unit.unseen) continue
-        const actor = this.view.actors.get(a)
-        if (actor) {
-          actor.userData.bite = 1
-          actor.userData.side = actor.userData.side ? 0 : 1
-        }
-        if (a === p.id && !comm) this.view.hands.organs.attack()
+        if (a === p.id && !comm) this.view.hands.organs.attack(unit.swing, unit.k)
         if (!comm && dist(unit, p) < 23) sound.spit(unit, b === 3)
       } else if (event === 'splat') {
         // The wearer sees the fine droplets on the glass. World particles
@@ -765,13 +764,8 @@ export class Battle {
         const victim = m.players.find((q) => q.id === b) || m.buildings.find((q) => q.id === b)
         if (!comm && attacker && !attacker.unseen && victim && !victim.unseen)
           this.view.slash(attacker, victim)
-        const actor = this.view.actors.get(a)
-        if (actor) {
-          actor.userData.bite = 1
-          actor.userData.side = actor.userData.side ? 0 : 1
-        }
         if (a === p.id && !comm) {
-          this.view.hands.organs.attack()
+          this.view.hands.organs.attack(attacker?.swing, attacker?.k)
           if (f) {
             this.notice = 'Ambush  •  Double damage'
             this.noticeAt = clock()

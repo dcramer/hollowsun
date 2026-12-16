@@ -1,4 +1,5 @@
-import { sampleAction } from './motion.js'
+import { sampleAction, combatPose } from './motion.js'
+import { groundAt } from './layout.js'
 import { stanceDrop, clamp } from './world.js'
 
 function smoothstep(x, a, b) {
@@ -8,7 +9,7 @@ function smoothstep(x, a, b) {
 
 // Both the live mesh and the lightweight server skeleton evaluate these
 // Blender tracks. Limbs, cloth and equipment remain client-side.
-export function poseCore(d, q, time, attack, dt) {
+export function poseCore(d, q, time, attackPhase, dt, map) {
   const { parts } = d
   const k = q.t ? q.k : 5
   const power = Math.sin((d.skill || 0) * Math.PI)
@@ -36,6 +37,7 @@ export function poseCore(d, q, time, attack, dt) {
   d.forward ??= 1
   d.sideways ??= 0
   sampleAction(d, k, q, speed, dt)
+  const action = (d.action = combatPose(d, k, attackPhase))
   const keys = d.keys
   const stride = (d.poseWeight = k === 3 ? 0.33 + 0.67 * air : moving + (1 - moving) * d.special)
   const turn = Math.sin(yaw - (d.previousYaw ?? yaw)) / Math.max(dt, 0.001)
@@ -55,7 +57,7 @@ export function poseCore(d, q, time, attack, dt) {
   body.position.z += load[2] * stride + (k === 5 ? 0.113 * duck * still : 0)
   body.rotation.set(load[3] * stride + 0.014 * breath, load[4] * stride + 0.27 * d.lean, load[5] * stride)
   head.rotation.set(
-    keys.head[0] * stride + 0.45 * d.pitch + 0.017 * breath - attack * 0.22,
+    keys.head[0] * stride + 0.45 * d.pitch + 0.017 * breath,
     keys.head[1] * stride + 0.043 * Math.sin(time * 2.1 + (q.id ?? 0)) * still - d.lean * 0.67,
     keys.head[2] * stride,
   )
@@ -70,7 +72,7 @@ export function poseCore(d, q, time, attack, dt) {
   head.rotation.x += stagger * 0.29 - 0.18 * d.compress
   head.rotation.z += stagger * (d.flinchSide || 1) * 0.14
   body.rotation.z += stagger * (d.flinchSide || 1) * 0.101
-  if (parts.jaw) parts.jaw.rotation.x = -0.033 - 0.46 * attack
+  if (parts.jaw) parts.jaw.rotation.x = -0.033 + (action?.jaw?.[0] || 0)
   if (k === 5) {
     body.rotation.x +=
       still * (-0.034 - 0.528 * duck) +
@@ -80,37 +82,59 @@ export function poseCore(d, q, time, attack, dt) {
       (d.recoil || 0) * 0.065
     head.rotation.x += still * 0.39 * duck
   } else {
-    body.position.z -= [0.116, 0.204, 0.068, 0.089, 0.152][k] * attack
+    if (action) {
+      const b = action.body,
+        h = action.head
+      body.position.x += b[0]
+      body.position.y += b[1]
+      body.position.z += b[2]
+      body.rotation.x += b[3]
+      body.rotation.y += b[4]
+      body.rotation.z += b[5]
+      head.rotation.x += h[0]
+      head.rotation.y += h[1]
+      head.rotation.z += h[2]
+    }
     body.rotation.x += stagger * 0.134 - impulse * 0.147 - air * 0.068
     if (k === 0) body.position.z -= impulse * 0.16
-    if (k === 1) {
-      head.rotation.x += 0.18 * impulse
-      body.rotation.z += 0.075 * attack * (d.side ? 1 : -1)
-      head.rotation.y += 0.19 * attack * (d.side ? 1 : -1)
-    }
-    if (k === 2) body.rotation.x += 0.21 * attack + 0.19 * power
-    if (k === 3) {
-      body.rotation.z += d.sideways * moving * 0.19 + 0.69 * d.lean
-    }
-    if (k === 4) {
-      body.rotation.x -= 0.11 * attack
-      head.rotation.x += 0.32 * attack - 0.16 * power
-    }
+    if (k === 1) head.rotation.x += 0.18 * impulse
+    if (k === 2) body.rotation.x += 0.19 * power
+    if (k === 3) body.rotation.z += d.sideways * moving * 0.19 + 0.69 * d.lean
+    if (k === 4) head.rotation.x -= 0.16 * power
     for (let i = 0; i < 3; i++) {
       const part = parts['tail' + i]
       if (part) {
         const spit = k === 2,
           curl = keys[part.name]
+        const whip = action?.[part.name]
         part.rotation.y =
+          (whip?.[1] || 0) +
           curl[1] * stride +
           still * (spit ? 0.091 : 0.17) * Math.sin(time * 3.2 - i * 0.93) +
           (i ? d.drag : d.lean) * 0.49
         part.rotation.x =
-          curl[0] * stride +
-          0.037 * Math.sin(time * 4.66 - i * 0.52) -
-          attack * (spit ? (i === 2 ? 0.291 : 0.046) : 0.124) +
-          power * 0.117
+          curl[0] * stride + 0.037 * Math.sin(time * 4.66 - i * 0.52) + (whip?.[0] || 0) + power * 0.117
       }
+    }
+  }
+  // Long bodies have to follow the grade or the downhill legs cannot
+  // reach. Average over the stance so the spine clears a ramp crest smoothly.
+  if (k !== 3) {
+    const span = [0.46, 0.89, 0.68, 0, 1.38, 0.22][k]
+    let grade = 0
+    if (map && q.ground && !q.cling && !q.dash && Math.abs(groundAt(map, q.x, q.z) - q.y) < 0.15) {
+      grade = (groundAt(map, q.x + span, q.z) - groundAt(map, q.x - span, q.z)) / (2 * span)
+    }
+    const slope = (d.slope = damp(d.slope, grade, 22))
+    if (k === 5) {
+      // Keep the marine upright, softening the uphill knee instead.
+      body.position.y -= Math.abs(slope * cos) * 0.16
+    } else {
+      const tilt = Math.atan(slope)
+      body.rotation.x += tilt * sin
+      body.rotation.z += tilt * cos
+      body.position.y += slope * (cos * body.position.x - sin * body.position.z)
+      body.position.y -= (1 - Math.cos(tilt)) * body.userData.home.y
     }
   }
   d.breath = breath

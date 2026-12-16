@@ -2,7 +2,8 @@
 blender -b --factory-startup --python-exit-code 1 -P art/poses/studio.py
 """
 import bpy, json, math, base64, subprocess, tempfile, sys
-import numpy as np
+from array import array
+from collections import defaultdict
 from pathlib import Path
 from mathutils import Vector, Quaternion, Euler
 here=Path(__file__).resolve().parent
@@ -10,24 +11,25 @@ sys.path.insert(0,str(here))
 import actions
 
 def unpack(b,t):
-    return np.frombuffer(base64.b64decode(b),dtype=t)
+    return array(t, base64.b64decode(b))
 
 def surface(data,name,body=False):
     geo=bpy.data.meshes.new(name)
     points=unpack(data['xyz'],'f')
-    idx=unpack(data['indices'],'H' if body else 'I').astype(np.int32)
+    idx=array('i', unpack(data['indices'],'H' if body else 'I'))
     geo.vertices.add(len(points)//3)
     geo.vertices.foreach_set('co',points)
     geo.loops.add(len(idx))
     geo.loops.foreach_set('vertex_index',idx)
     geo.polygons.add(len(idx)//3)
-    geo.polygons.foreach_set('loop_start',np.arange(0,len(idx),3,dtype=np.int32))
-    geo.polygons.foreach_set('use_smooth',np.ones(len(idx)//3,dtype=bool))
+    geo.polygons.foreach_set('loop_start',array('i',range(0,len(idx),3)))
+    geo.polygons.foreach_set('use_smooth',[True]*(len(idx)//3))
     geo.update(calc_edges=True)
-    colors=unpack(data['rgb'],'f').reshape(-1,3)
-    rgba=np.ones((len(colors),4),np.float32)
-    rgba[:,:3]=colors
-    geo.color_attributes.new('pigment','BYTE_COLOR','POINT').data.foreach_set('color',rgba.ravel())
+    colors=unpack(data['rgb'],'f')
+    rgba=array('f',[1])*(len(points)//3*4)
+    for i in range(3):
+        rgba[i::4]=colors[i::3]
+    geo.color_attributes.new('pigment','BYTE_COLOR','POINT').data.foreach_set('color',rgba)
     geo.materials.append(mat)
     ob=bpy.data.objects.new(name,geo)
     collection.objects.link(ob)
@@ -58,14 +60,13 @@ def make_armature(k,name,data):
     rig.animation_data_create()
     body=surface(data,name+' • skin',True)
     body.parent=rig
-    ids=unpack(data['skin'],'H').reshape(-1,4)
-    weights=unpack(data['weight'],'f').reshape(-1,4)
-    for idx,(label,*_) in enumerate(data['bones']):
-        g=body.vertex_groups.new(name=label)
-        vert,element=np.where((ids==idx)&(weights>0))
-        wt=np.rint(weights[vert,element]*255).astype(int)
-        for w in np.unique(wt):
-            if w:g.add(vert[wt==w].tolist(),int(w)/255,'REPLACE')
+    groups=[body.vertex_groups.new(name=b[0]) for b in data['bones']]
+    vertices=defaultdict(list)
+    for index,(bone,weight) in enumerate(zip(unpack(data['skin'],'H'),unpack(data['weight'],'f'))):
+        if weight>0:
+            vertices[bone,round(255*weight)].append(index//4)
+    for (bone,w),indices in vertices.items():
+        groups[bone].add(indices,w/255,'REPLACE')
     body.modifiers.new('Rig','ARMATURE').object=rig
     for i,piece in enumerate(data['extras']):
         ob=surface(piece,'Vanguard fitting %02d'%i)

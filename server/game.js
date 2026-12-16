@@ -375,6 +375,7 @@ export class Game {
       reload: 0,
       dash: 0,
       cool: 0,
+      swingSide: false,
       bloom: 0,
       hurt: 0,
       purge: 0,
@@ -1114,7 +1115,7 @@ export class Game {
     }
     for (const p of this.players)
       if (alive(p)) {
-        const pose = updatePose(p, this.time, dt)
+        const pose = updatePose(p, this.time, dt, this.map)
         if (this.networked) rememberPose(p, pose)
       }
     if (this.rounds.length) advanceRounds(this, dt)
@@ -1280,6 +1281,10 @@ export class Game {
         rnd(p.purge),
         !!p.walking,
         rnd(posePhase(p) ?? 0),
+        // Signed remaining time carries both phase and attack side through
+        // skipped packets. Empty slots stay empty on the opposing survey.
+        p.t && p.cool ? rnd(p.swingSide ? p.cool : -p.cool) : 0,
+        p.cling ? rnd(p.grip ?? 0.32) : 0,
       ]),
     }
   }

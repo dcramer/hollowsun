@@ -10,6 +10,7 @@ gaits=[
     (1.43,4.13,.295,.264,.39), (1.67,4.33,.267,.291,0)]
 creep={0:(2.05,2.93,.197,.041,.42),5:(1.16,1.82,.426,.091,0)}
 def takes(k):
+    if k < 5:yield 'attack'
     if k in (0,1,4):yield 'surge'
     if k in creep:yield 'stalk'
     yield 'stride'
@@ -45,6 +46,9 @@ def solve(k,bind,base,offset,prefix,goal,pitch,q):
     q[prefix+'2']=shin.inverted()@rot(pitch)
 
 def pose(k,bind,t,kind):
+    if kind=='attack':
+        from combat import attack
+        return attack(k,bind,t)
     slow=kind=='stalk'
     surge=kind=='surge'
     rate,speed,stance,loft,rear=creep[k] if slow else gaits[k]

@@ -54,3 +54,41 @@ export function sampleAction(d, k, q, speed, dt) {
     }
   }
 }
+
+// Local additive tracks from Blender. Reuse the scratch arrays across
+// frames and mirror joint names and axes together on alternating attacks.
+export function combatPose(d, k, phase) {
+  if (!(phase > 0) || phase >= 1 || k === 5) return
+  const tracks = actions[k].attack.tracks
+  const mirror = !!d.side && k !== 2 && k !== 3
+  if (d.combatKind !== k || d.mirror !== mirror) {
+    d.combatKind = k
+    d.mirror = mirror
+    d.combat = {}
+  }
+  const out = d.combat
+  for (const name in tracks) {
+    if (d.coreOnly && name !== 'body' && name !== 'head' && name !== 'jaw' && !name.startsWith('tail'))
+      continue
+    const samples = tracks[name]
+    const foot = name.startsWith('front') || name.startsWith('rear')
+    const key =
+      mirror && (foot || name.startsWith('claw'))
+        ? name.slice(0, -2) + (name.at(-2) === 'l' ? 'r' : 'l') + name.at(-1)
+        : name
+    const values = (out[key] ??= new Float32Array(samples[0].length))
+    for (let i = 0; i < values.length; i++) {
+      const reflect = foot ? i === 0 : key === 'body' ? i === 0 || i > 3 : i > 0
+      values[i] = read(samples, phase, i) * (mirror && reflect ? -1 : 1)
+    }
+  }
+  return out
+}
+
+// Correct minor drift toward the last authoritative stride without
+// replaying the first frame of each incoming snapshot.
+export function syncCycle(phase, target) {
+  if (phase == null) return target
+  const error = Math.atan2(Math.sin(target - phase), Math.cos(target - phase))
+  return (phase + Math.max(-0.14, Math.min(0.14, error * 0.28)) + tau) % tau
+}
