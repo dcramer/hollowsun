@@ -1,4 +1,5 @@
 import { opening } from './strategy.js'
+import { setIntent, steer } from './tactics.js'
 import { meleeContact } from './melee.js'
 import { Infestation } from './infestation.js'
 import { launch, advanceRounds, bodyEntry } from './rounds.js'
@@ -381,6 +382,12 @@ export class Game {
       input: {},
       path: null,
       focus: null,
+      intent: null,
+      fallback: null,
+      lane: null,
+      sighting: null,
+      recoverAt: 0,
+      waitUntil: 0,
       trackAt: 0,
       speedX: 0,
       speedZ: 0,
@@ -394,6 +401,8 @@ export class Game {
     const hp = p.hp / p.max
     p.stalk = p.ambush = p.cling = p.shield = p.flight = p.dash = 0
     p.k = k
+    p.intent = p.fallback = p.lane = p.sighting = null
+    p.think = 0
     p.max = role(p).hp + (this.teams[p.t].armor ? 35 : 0)
     p.hp = Math.ceil(hp * p.max)
     p.ammo = capacity(p)
@@ -474,6 +483,8 @@ export class Game {
       const leave = team.commander === p.id
       team.commander = leave ? 0 : p.id
       p.input = {}
+      p.intent = p.fallback = p.lane = p.sighting = null
+      p.think = 0
       this.events.push(['command', t, p.name, leave])
       return
     }
@@ -810,9 +821,13 @@ export class Game {
     }
     if (p.morph) return this.updateGrowth(p, dt)
     if (auto && (p.think -= dt) <= 0) {
+      const { yaw, pitch } = p
       think(this, p)
+      setIntent(p, yaw, pitch)
       p.think = 0.14 + Math.random() * 0.09
     }
+    if (auto) steer(p, dt)
+    else p.intent = null
     const input = p.input,
       kit = role(p)
     if (

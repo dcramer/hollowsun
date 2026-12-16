@@ -1,5 +1,10 @@
 # The Hollow Sun playtest ledger
 
+## Field tactics · 2026-12-15
+
+- [x] Added continuous turns, short visual memory, flanking pairs, pack ambushes, retreats behind cover and research responses to visible equipment. [Six new tests](test/tactics.test.js) exercise these decisions, including a target disappearing behind a wall.
+- [x] 145 unit tests passed. Repeating seeds 1000–1015 produced ten Vanguard wins, six Brood wins and sixteen base destructions. Brood won all four Dock A vs Med Lab starts. Keep that layout under review alongside the strategy pairings.
+
 ## Combat, squad AI and private matches · 2026-12-15
 
 - [x] Vanguard and Brood each roll one of [three squad plans](DESIGN.md#ai-openings). They change research, move the pair to a different well, investigate separate bays, react to base alarms and check for observed targets before calling a strike. Fixed an assignment that sent both early raiders to the same bay. Scouts can approach quietly. Spitters keep their distance, and both teams can heal nearby allies.
@@ -18,7 +23,7 @@
 | Same seeds with the current rules and AI | 8/16 | 8/16 | 18m 22s |
 | All nine strategy pairs on all four layouts | 21/36 | 15/36 | 18m 07s |
 
-Reproduce the two current samples with `node test/balance.js 16 1000` and `node test/balance.js 36 5040 matrix`. Append `--detail` for player hits, structure hits, misses, ambushes and critical contacts by form or loadout. Pellets count separately. The changes to contacts, strategy and damage interact, so the comparison cannot isolate a single cause.
+Reproduce the two samples on `4b424a9` with `node test/balance.js 16 1000` and `node test/balance.js 36 5040 matrix`. Append `--detail` for player hits, structure hits, misses, ambushes and critical contacts by form or loadout. Pellets count separately. The changes to contacts, strategy and damage interact, so the comparison cannot isolate a single cause.
 
 | Vanguard wins by start | Dock B | Med Lab |
 | --- | ---: | ---: |

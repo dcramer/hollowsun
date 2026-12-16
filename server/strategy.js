@@ -24,8 +24,11 @@ export function nextProject(game, t) {
   const plan = game.plans[t]
   // Heavy defenses seen on two fronts justify unlocking the heavy early.
   // Don't reserve a 233-lumen project while cut off from the network.
+  const response = plan.counter?.until > game.time ? plan.counter.projects : []
   const priorities =
-    plan.threats.filter((n) => n >= 2).length >= 2 ? ['armor', 'mantle', ...plan.tech] : plan.tech
+    plan.threats.filter((n) => n >= 2).length >= 2
+      ? ['armor', 'mantle', ...response, ...plan.tech]
+      : [...response, ...plan.tech]
   return priorities.find(
     (key) => (team.rigs || !['industry', 'mantle'].includes(key)) && !researchError(team, key),
   )
@@ -41,6 +44,17 @@ export function assess(game, t) {
     if (q.kind) return q.kind === 'sentry' && !q.offline && !q.build && survey.sees(eyes, q)
     return q.marked || q.carrying || (!concealed(game.map, q) && survey.sees(eyes, q))
   })
+  // React to equipment the team has actually encountered. A long-range
+  // specialist calls for mobile flankers or optics. A heavy needs staying
+  // power. Forget the report when patrols stop seeing that loadout.
+  const heavy = contacts.some((q) => !q.kind && !q.morph && q.k === 4)
+  const specialist = contacts.some((q) => !q.kind && !q.morph && q.k === 3)
+  if (heavy || specialist) {
+    plan.counter = {
+      projects: heavy ? ['armor', 'mantle'] : ['power', 'wings'],
+      until: game.time + 90,
+    }
+  }
   const wells = game.points.slice(0, 3)
   plan.threats = wells.map((n) =>
     contacts.reduce((count, q) => count + (dist(n, q) < 12 ? (q.kind ? 2 : 1) : 0), 0),

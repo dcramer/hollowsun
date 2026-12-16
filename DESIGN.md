@@ -363,6 +363,14 @@ Each side independently picks a [plan](server/strategy.js) on round reset. Every
 
 Every six seconds the director checks for exposed enemies and working sentries around the wells. The pair can switch routes after 24 seconds, prioritizing threatened production and avoiding approaches with too many defenders. Heavy opposition on two fronts brings heavy research forward. Available support units heal nearby allies. Spitters and Vigil users keep their distance while close-range teammates advance. A base alarm recalls one autonomous teammate, or two below half integrity. A human commander controls spending and explicit orders override autonomous patrols.
 
+### Field decisions
+
+Bots choose actions every 140–230 ms and turn on the 30 Hz simulation clock. Their feet can keep moving toward a doorway while their eyes follow a contact. They have to face a target to attack. After losing sight, they can watch the last observed position for 1.15 seconds. A wall blocks further updates to that position.
+
+Two nearby teammates with the same target look for room to approach on opposite sides. A concealed Skitter can hold its pounce until a packmate commits. An injured bot or a reloading shooter checks nearby routes for shelter, including a crouched position behind a low barrier. A paid unit seeks cover sooner. A direct movement order or a fragment delivery takes priority over this retreat.
+
+When a patrol sees a Luna or a Vigil, the director can bring forward Moon silk or Recon optics for its own side. A sighting of a Behemoth or a Bastion user favors armor and heavy units. The report expires after 90 seconds. Orders still require the usual resources, prerequisites and research time.
+
 ## Squad playbooks
 
 | Situation | Commander decision | Field decision | Opposition response |
@@ -375,7 +383,7 @@ Every six seconds the director checks for exposed enemies and working sentries a
 
 ## Playtest questions
 
-[52 seeded matches](docs/station/strategy-rounds.jsonl) reached both gate phases. The original 16 seeds split evenly. In a further 36 games covering every pair of AI plans on every layout, Vanguard won 21. They won seven of nine Uplink against Dock B games and four of nine Dock A against Med Lab games. The [playtest ledger](PROGRESS.md#bot-results) tracks the remaining matchup questions. Switch sides with the same players and compare successful flanks, contested vents and time to discover each base. A vent entry counts when a player reaches the sill, including a return trip through the same vent.
+On revision `4b424a9`, [52 seeded matches](docs/station/strategy-rounds.jsonl) reached both gate phases. The original 16 seeds split evenly. In a further 36 games covering every pair of AI plans on every layout, Vanguard won 21. They won seven of nine Uplink against Dock B games and four of nine Dock A against Med Lab games. The [playtest ledger](PROGRESS.md#bot-results) tracks the remaining matchup questions. Switch sides with the same players and compare successful flanks, contested vents and time to discover each base. A vent entry counts when a player reaches the sill, including a return trip through the same vent.
 
 1. Does the opening allow a scout to see an enemy rotation and act on it before the first paid unit arrives? Record time to first earned purchase and the number of players who saved their initial four.
 2. After a lost fight, can a team reestablish extraction with free bodies? Track time to the next working rig and whether a second loss locks out upgrades for the rest of the round.

@@ -1,4 +1,5 @@
 import { assess, nextProject } from './strategy.js'
+import { flank, observe, regroup, watch } from './tactics.js'
 import { hearingRange } from '../public/acoustics.js'
 import { canPurge } from './infestation.js'
 import { deckHit } from '../public/layout.js'
@@ -262,7 +263,7 @@ export function think(game, p) {
     }
     // A visible attacker takes priority over distant machinery. Keep moving
     // through the shield's outer band instead of firing into it from afar.
-    const cost = d + (q.kind ? 7 : 0)
+    const cost = d + (q.kind ? 7 : 0) - (q.id === p.focus ? 1.5 : 0) - (q.carrying ? 4 : 0)
     if (q.kind === 'core' && d > 13 && game.time < siegeTime && !p.t) continue
     if (
       d < map.s * 21 + 9 &&
@@ -286,7 +287,10 @@ export function think(game, p) {
   if (p.focus !== enemy?.id) {
     p.focus = enemy?.id
     p.trackAt = game.time + (enemy?.kind ? 0 : 0.252 + 0.034 * p.slot)
+    p.waitUntil = game.time + 1.5 + 0.17 * p.slot
+    p.lane = null
   }
+  observe(game, p, enemy)
   const input = (p.input = { f: 0, r: 0 })
   // Intermediate waypoints must never have a stopping radius larger than
   // their handoff radius. Only brake as we arrive at the final objective.
@@ -314,11 +318,16 @@ export function think(game, p) {
       darkness(map, p) > 0.35 ||
       darkness(map, { x: p.x + 6 * Math.sin(heading), z: p.z - 6 * Math.cos(heading) }) > 0.53
   p.yaw = heading
+  if (regroup(game, p, enemy, near)) return
   if (p.carrying) {
     input.f = moving ? 1 : 0
     input.sprint = true
     input.skill = skill !== 3
-    input.fire = !!enemy
+    if (enemy && !enemy.kind && p.sighting && !p.t) {
+      watch(p, map, heading, p.sighting)
+      input.fire = game.time >= p.trackAt
+      if (!moving) input.f = input.r = 0
+    }
     return
   }
   if (!enemy && !p.order && !dest.run && canPurge(game, p)) {
@@ -360,10 +369,22 @@ export function think(game, p) {
         !p.noise &&
         !p.marked &&
         darkness(map, p) > 0.71 &&
-        p.stalk < 1
+        (p.stalk < 1 || (near > 9 && game.time < p.waitUntil))
       ) {
-        input.f = 0
-        return
+        const pack = players.find(
+          (q) =>
+            q !== p &&
+            q.t &&
+            alive(q) &&
+            q.focus === enemy.id &&
+            dist(q, p) < 12 &&
+            (q.dash || dist(q, enemy) < 5),
+        )
+        if (!pack) {
+          input.f = 0
+          input.crouch = true
+          return
+        }
       }
       input.skill = gap > 3 && gap < 9
       if (input.skill && !enemy.kind) {
@@ -377,6 +398,8 @@ export function think(game, p) {
         input.skill = true
       } else input.skill = gap > 5 && gap < 8
     }
+    if (!p.order && !enemy.kind && !input.skill && gap > 3.5 && gap < 11 && p.k !== 4)
+      input.r = flank(game, p, enemy) * 0.42
     return
   }
   if (!p.t && !p.ammo && !p.reserve && !p.carrying) {
@@ -423,7 +446,7 @@ export function think(game, p) {
       input.f = Math.cos(heading - p.yaw)
       input.r = Math.sin(heading - p.yaw)
     } else if (!p.order || near < 5) {
-      input.r = Math.sin(game.time * 2 + p.id) * 0.65
+      input.r = enemy.kind ? 0 : flank(game, p, enemy) * 0.65
       if (near < 3 || (ranged && !enemy.kind && near < 7)) input.f = -0.45
       // Save Sunstep for a hunter closing the last metres. Check the
       // retreat before committing, so a wall can still pin a patrol.
@@ -439,6 +462,11 @@ export function think(game, p) {
   } else {
     p.pitch = 0
     if (moving) input.f = 1
+    if (!p.order && p.sighting?.until > game.time) {
+      watch(p, map, heading, p.sighting)
+      if (!moving) input.f = input.r = 0
+      input.sneak = true
+    }
     if (p.ammo < role(p).mag * 0.4) input.reload = true
     const remaining = dist(p, dest)
     input.sprint = remaining > 13
