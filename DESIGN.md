@@ -153,7 +153,22 @@ A Skitter's pounce stops on contact. The player must still land a strike. With 4
 
 The simulation advances rounds through the world, checks their entire path and applies gravity. Cover catches both teams' rounds. Movement, air time and sustained fire affect accuracy. Focus tightens the pattern and slows movement. Firing ends a Vanguard sprint. Bases, active gates, Armories and Restore replenish ammunition.
 
-A high hit deals 1.5 times base damage. Primary projectiles deal 85% to structures before specialization and shield effects. Cinder's listed value is per pellet. Empty reserves require a resupply trip, a teammate with Restore or commander support. The core and online gates refill reserves within 6 m, Armories within 10 m, with a clear path.
+Primary projectiles deal 85% to structures before specialization and shield effects. Cinder's listed value is per pellet. Empty reserves require a resupply trip, a teammate with Restore or commander support. The core and online gates refill reserves within 6 m, Armories within 10 m, with a clear path.
+
+### Weak points
+
+The server checks each moving projectile against the nearest exposed part of the animated body. A Skitter attacking head-on presents its skull. From behind, its back can take the same shot for normal damage. The [Field manual](public/inspect.html) shows the [same hitboxes](public/zones.js) on the moving rig when **Weak points** is on. A sharper impact sound confirms a critical hit during combat.
+
+| Target | Critical region | Damage multiplier |
+| --- | --- | ---: |
+| Skitter, Ravager, Luna | Head | 1.5× |
+| [Spitter](docs/station/weak-spitter.png) | Head, paired upper sacs and rear sac | 1.5× |
+| Behemoth | Head and jaw | 1.5× |
+| [Vanguard](docs/station/weak-vanguard.png) | Helmet and visor struck by a Spitter or Luna | 1.25× |
+
+Melee, automated defenses, area damage and hits on a cocoon keep their own damage rules. Head and visor bonuses never stack.
+
+Only a direct Spitter hit on the outside of the faceplate leaves [bile on the glass](docs/station/visor.mp4). The point of contact determines where the splash lands. Droplets bend the view, stretch into streaks and clear in 2.2 seconds. Another hit still hurts, but cannot refresh the film until 0.8 seconds after it clears. The victim alone receives the timed effect. There is no aim, speed or input penalty.
 
 ## Brood
 

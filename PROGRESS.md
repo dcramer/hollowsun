@@ -1,5 +1,12 @@
 # The Hollow Sun playtest ledger
 
+## Visor and weak points · 2026-12-15
+
+- [x] Replaced the height cutoff with oriented body, head and weak-point volumes on all six rigs. The server and the [Field manual](public/inspect.html) use the same region definitions and share the torso, head, jaw and tail animation. Verified idle, running and crouching views, rear impacts, wall climbing, cover and cocoon protection. See [damage rules](DESIGN.md#weak-points).
+- [x] Added a marine faceplate, refraction, sliding bile and a clear interval between splashes. Recorded a [silent local WebGL capture](docs/station/visor.mp4) of a Spitter hitting the glass in a socket match. Verified that the commander and shooter do not receive the victim's visor state.
+- [x] Passed 125 automated tests, both browser factions, four material checks, socket scenarios and the 5v5 load run. Ten clients received 15 updates per second each. The eleventh was refused.
+- [ ] Playtest the 1.25× and 1.5× multipliers and splash duration with human players. Compare server contacts with the displayed poses at higher latency, especially for a climbing Skitter. The volumes approximate the surface and omit decorative extremities.
+
 ## Field lighting, sound and instruments · 2026-12-15
 
 - [x] Fitted the [Blender inspection light](art/orbit/Lamp.blend) to all five Vanguard loadouts. The beam moves with the animated case. A nearby wall constrains the light source. Other players see the [illuminated lens](docs/station/compare.html#front). Added [wet deck reflections](docs/station/compare.html#gear) from a second camera and sampled flashlight bounce on HDR hardware. Rebuilding the Blender scene reproduced the same browser mesh.

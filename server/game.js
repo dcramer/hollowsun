@@ -1,5 +1,7 @@
 import { Infestation } from './infestation.js'
 import { launch, advanceRounds, bodyEntry } from './rounds.js'
+import { playerContact, resetPose, updatePose, posePhase } from './hitboxes.js'
+import { multiplier } from '../public/zones.js'
 import { concealed, rooted } from '../public/scouting.js'
 import { swing } from '../public/pendulums.js'
 import {
@@ -263,6 +265,7 @@ export class Game {
     ][p.slot]
   }
   spawn(p, home = false) {
+    resetPose(p)
     const t = p.t,
       core = this.cores[t]
     const gate =
@@ -357,6 +360,7 @@ export class Game {
       ammo: role({ t, k }).mag,
       reserve: role({ t, k }).reserve || 0,
       vision: false,
+      visor: null,
       walk: 0,
       crouch: 0,
       safe: 2.5,
@@ -621,6 +625,7 @@ export class Game {
   }
   fire(p) {
     const kit = role(p)
+    if (p.t) p.swingSide = !p.swingSide
     const ambush = p.t === 1 && p.k === 0 && p.ambush > 0 && !p.marked && !p.carrying
     p.ambush = p.stalk = 0
     p.noise = 2.5
@@ -670,6 +675,7 @@ export class Game {
   bullet(p, kit, x, y, z, dx, dy, dz, pellet, step = Infinity, left = kit.reach || 95, gear = p.gear) {
     let len = Math.min(left, deckHit(this.map, x, y, z, dx, dy, dz)),
       cover = false,
+      region,
       target
     for (const wall of this.map.walls) len = Math.min(len, hitBox(x, y, z, dx, dy, dz, wall))
     for (const vent of this.map.vents) len = Math.min(len, hitBox(x, y - ductHeight, z, dx, dy, dz, vent))
@@ -681,6 +687,7 @@ export class Game {
       if (q.kind === 'cover') {
         const entry = hitBox(x, y, z, dx, dy, dz, q)
         if (entry < len) {
+          region = undefined
           len = entry
           cover = true
           target = q.t === p.t ? undefined : q
@@ -688,23 +695,35 @@ export class Game {
         continue
       }
       if (q.t === p.t) continue
+      // An evolving Brood is enclosed in a single cocoon for the full
+      // growth period. Regular bodies expose separate animated regions.
+      if (!q.kind && !q.morph) {
+        const contact = playerContact(q, this.time, x, y, z, dx, dy, dz, len)
+        if (contact) {
+          region = contact.name
+          target = q
+          len = contact.at
+        }
+        continue
+      }
       const r = hitRadius(q),
         h = hitHeight(this.map, q)
       const d = !q.kind
         ? bodyEntry(this.map, q, x, y, z, dx, dy, dz)
         : hitBox(x, y - (q.y || 0), z, dx, dy, dz, { x: q.x, z: q.z, w: r * 2, d: r * 2, h })
       if (d < len) {
+        region = undefined
         target = q
         len = d
       }
     }
     if (len > step) return false
     const endY = y + dy * len
-    const critical = target && !target.kind && endY > target.y + hitHeight(this.map, target) * 0.77
+    const factor = multiplier(region, false)
     if (target)
       this.strike(
         target,
-        kit.damage * (critical ? 1.5 : 1) * (this.teams[p.t].power ? 1.2 : 1) * (target.kind ? 0.85 : 1),
+        kit.damage * factor * (this.teams[p.t].power ? 1.2 : 1) * (target.kind ? 0.85 : 1),
         p,
         gear,
       )
@@ -716,7 +735,7 @@ export class Game {
       rnd(endY),
       rnd(z + dz * len),
       target?.id || 0,
-      !!critical,
+      factor > 1,
       pellet,
       target ? (target.kind && !target.t ? 'metal' : 'sap') : cover ? 'metal' : len < left ? 'stone' : 'miss',
     ])
@@ -1020,6 +1039,7 @@ export class Game {
     for (const t of [this.first, 1 - this.first]) {
       for (const p of this.players) if (p.t === t) this.tickPlayer(p, dt)
     }
+    for (const p of this.players) if (alive(p)) updatePose(p, this.time, dt)
     if (this.rounds.length) advanceRounds(this, dt)
     if (this.spores.length) advanceSpores(this, dt)
     for (const q of this.players) if (q.t) q.inBeam = false
@@ -1182,6 +1202,7 @@ export class Game {
         !!p.input.aim,
         rnd(p.purge),
         !!p.walking,
+        rnd(posePhase(p) ?? 0),
       ]),
     }
   }

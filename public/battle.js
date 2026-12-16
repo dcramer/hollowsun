@@ -81,6 +81,7 @@ function player([
   aiming,
   purge,
   walking,
+  cycle,
 ]) {
   return {
     id,
@@ -140,6 +141,7 @@ function player([
     aiming,
     purge,
     walking,
+    cycle,
   }
 }
 const screenPoint = (e) => ({ x: e.clientX, y: e.clientY })
@@ -673,6 +675,8 @@ export class Battle {
       this.clear()
       sound.wet()
     }
+    if (m.visor && !comm && p.hp && m.visor[0] !== this.state?.visor?.[0] && m.time - m.visor[0] < 0.18)
+      sound.wet()
     this.p = p
     m.received = clock()
     this.state = m
@@ -716,8 +720,11 @@ export class Battle {
         if (a === p.id && !comm) this.view.hands.organs.attack()
         if (!comm && dist(unit, p) < 23) sound.spit(unit, b === 3)
       } else if (event === 'splat') {
-        if (!comm && dist(p, { x: c, z: e }) < 36) this.view.splat(b, c, d, e)
-        if (a === p.id && f) sound.wet()
+        // The wearer sees the fine droplets on the glass. World particles
+        // that close to the near plane would fill the view with polygons.
+        const face = b === 2 && f === p.id && m.visor
+        if (!comm && !face && dist(p, { x: c, z: e }) < 36) this.view.splat(b, c, d, e)
+        if (a === p.id && f) g ? sound.hit(true) : sound.wet()
       } else if (event === 'slash') {
         const attacker = m.players.find((q) => q.id === a)
         const victim = m.players.find((q) => q.id === b) || m.buildings.find((q) => q.id === b)
@@ -761,9 +768,7 @@ export class Battle {
         this.view.shot(q, c, d, e, self, impact, !!pellet, arrival)
         if (!pellet && !comm && impact && impact !== 'miss' && dist(p, { x: c, z: e }) < 16)
           sound.impact(impact, { x: c, y: d, z: e })
-        if (self && f) {
-          sound.hit()
-        }
+        if (self && f) sound.hit(g)
       } else if (event === 'burst') {
         this.view.burst(b, c, a, d)
         if (!comm && dist(p, { x: b, z: c }) < 30) sound.burst({ x: b, z: c }, d)

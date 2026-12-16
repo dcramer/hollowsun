@@ -43,6 +43,7 @@ export function sampleAction(d, k, q, speed, dt) {
   d.special = mix
   d.keys ??= {}
   for (const name in stride.tracks) {
+    if (d.coreOnly && name !== 'body' && name !== 'head' && !name.startsWith('tail')) continue
     const frames = stride.tracks[name]
     const dest = (d.keys[name] ??= new Float32Array(frames[0].length))
     for (let i = 0; i < dest.length; i++) {

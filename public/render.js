@@ -509,7 +509,13 @@ export class View {
       g.userData.contact.visible = !q.cling && q.ground
       g.userData.skill = Math.max(0, (g.userData.skill || 0) - dt * 1.7)
       g.userData.bite = Math.max(0, (g.userData.bite || 0) - dt / brood[q.k].delay)
-      if (!low) pose(g, q, clock, q.t ? strike(q.k, 1 - g.userData.bite) : 0, dt)
+      if (!low) {
+        if (q.cycle != null && g.userData.cycleAt !== state.time) {
+          g.userData.phase = q.cycle
+          g.userData.cycleAt = state.time
+        }
+        pose(g, q, state.time + lead, q.t ? strike(q.k, 1 - g.userData.bite) : 0, dt)
+      }
 
       if (q.t) {
         if (!low && (q.morph || g.userData.cyst)) molt(g, q)
@@ -765,7 +771,9 @@ export class View {
     this.fx(cam, clock, comm, state)
     if (!comm) {
       if (this.hands.active) this.hands.illuminate(this.scene.userData.light, cam, p, this.map, dt)
-      this.optics.draw(this.renderer, this.scene, cam, this.hands)
+      // Even if the next snapshot is late, the film must keep draining.
+      const visorTime = (state.time || 0) + Math.max(0, clock - (state.received ?? clock))
+      this.optics.draw(this.renderer, this.scene, cam, this.hands, state.visor, visorTime)
     } else {
       this.renderer.clear()
       this.renderer.render(this.scene, cam)

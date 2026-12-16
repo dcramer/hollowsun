@@ -127,6 +127,15 @@ try {
   await waitFor(() => both((m) => row(m, hatchling)?.[46] === null))
   await waitFor(() => row(view(), hatchling)[2] === 2 && row(view(), hatchling)[46] === 0)
   console.log('Passed forced free spawns, Armory purchase and hidden Brood growth over sockets')
+  const spitter = game.players.find((p) => p.id === hatchling.id)
+  Object.assign(spitter, { x: -5, y: 0, z: 0, yaw: Math.PI / 2, pitch: 0.056 })
+  Object.assign(scout, { x: 6, y: 0, z: 0, yaw: -Math.PI / 2, pitch: 0, safe: 0 })
+  game.fire(spitter)
+  await waitFor(() => b.frames.at(-1).visor)
+  assert.equal(b.frames.at(-1).visor.length, 4)
+  assert(!a.frames.some((m) => m.visor) && !hatchling.frames.some((m) => m.visor))
+  await waitFor(() => !b.frames.at(-1).visor)
+  console.log('Passed private Spitter impact and expiry over sockets')
   game.time = siegeTime
   await waitFor(() => both((m) => m.time >= siegeTime))
   game.cores[1].hp = 0

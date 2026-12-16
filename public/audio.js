@@ -274,8 +274,9 @@ export const sound = {
     cue(sample, mix.dry, at, speed, 0, !mix.self)
     if (mix.wet) cue('water' + k, mix.wet, at, pitch(), 0.007, !mix.self)
   },
-  hit() {
+  hit(critical = false) {
     cue('tear', 0.236, dry, 1.42)
+    if (critical) cue('lock', 0.19, dry, 1.76, 0.031)
   },
   hurt() {
     cue('tread', 0.41)

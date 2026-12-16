@@ -5,7 +5,7 @@ import { kits, brood, role } from '../public/world.js'
 
 // Exercise the same 30 Hz clock as the match, including travel, recovery
 // and a deliberate miss. Read hit and death times from the simulation.
-function duel({ hunter = false, plated = false, ambush = false, miss = false } = {}) {
+function duel({ hunter = false, plated = false, ambush = false, miss = false, head = false } = {}) {
   const g = new Game(5, false)
   const a = g.add(0, 'Keeper'),
     b = g.add(1, 'Hunter')
@@ -15,7 +15,7 @@ function duel({ hunter = false, plated = false, ambush = false, miss = false } =
     x: hunter ? -58.18 : -55,
     z: -6,
     safe: 0,
-    yaw: -Math.PI / 2,
+    yaw: hunter || head ? -Math.PI / 2 : Math.PI / 2,
     pitch: 0,
     ambush: ambush ? 1 : 0,
   })
@@ -40,6 +40,8 @@ function duel({ hunter = false, plated = false, ambush = false, miss = false } =
 }
 
 test('Carbine needs four body hits, a miss costs six ticks and plating buys two extra hits', () => {
+  // Facing the shooter puts the projecting skull in front of the torso.
+  assert.deepEqual(duel({ head: true }), [0, 6, 12])
   assert.deepEqual(duel(), [0, 6, 12, 18])
   assert.deepEqual(duel({ miss: true }), [6, 12, 18, 24])
   assert.deepEqual(duel({ plated: true }), [0, 6, 12, 18, 24, 30])

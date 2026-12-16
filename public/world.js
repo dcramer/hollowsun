@@ -105,7 +105,7 @@ export const brood = [
     price: 12,
     gear: 'Bile sacs',
     skill: 'Nursing mist',
-    desc: 'Spit bile. Heal allies and mend growths within 7 m. Hold E to grow structures faster.',
+    desc: 'Spit bile onto marine visors. Heal allies and mend growths within 7 m. Hold E to build faster.',
     hp: 126,
     speed: 8.6,
     mag: 8,
@@ -426,6 +426,7 @@ export const sill = 3.42,
   throat = 1.46
 export const climbs = (p) => p.t === 1 && p.k === 0
 export const eye = 1.58
+export const bileSeconds = 2.2
 export const inDuct = (map, p) => climbs(p) && map.vents.some((b) => inBox(b, p.x, p.z, 0.319))
 export const eyeHeight = (map, p) =>
   p.t ? Math.min(body[p.k].eye - stanceDrop(p), inDuct(map, p) ? 0.83 : Infinity) : eye - stanceDrop(p)

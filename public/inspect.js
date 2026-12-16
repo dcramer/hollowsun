@@ -2,6 +2,8 @@
 // room lights and the player's lamp without entering a multiplayer slot.
 import { arena, body, brood, kits, utilities } from './world.js'
 import { energize } from './power.js'
+import { regions, multiplier } from './zones.js'
+import * as T from '/three/build/three.module.min.js'
 
 const el = (selector) => document.querySelector(selector)
 const canvas = el('canvas')
@@ -38,6 +40,70 @@ let index = 5,
   drag,
   view
 
+// These shells exist only in the field manual. Share the server's dimensions
+// and attach them to the actual animated joints in bind space.
+const sphere = new T.SphereGeometry(1, 32, 20)
+function shell(color) {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    uniforms: { ink: { value: new T.Color(color) } },
+    vertexShader: `
+      varying vec3 n,v;
+      void main(){
+        n=normalMatrix*normal;
+        vec4 at=modelViewMatrix*vec4(position,1.);
+        v=-at.xyz;
+        gl_Position=projectionMatrix*at;
+      }`,
+    fragmentShader: `
+      uniform vec3 ink;
+      varying vec3 n,v;
+      void main(){
+        float rim=1.-abs(dot(normalize(n),normalize(v)));
+        float stripe=.5+.5*cos(gl_FragCoord.y*1.57);
+        gl_FragColor=vec4(ink*(1.2+rim*2.),.098+.72*rim*rim+.055*stripe);
+      }`,
+  })
+}
+const plate = shell(0x30dcff),
+  weak = shell(0xff6529)
+const toEye = new T.Vector3()
+function highlight(actor) {
+  if (!actor) return
+  if (actor.userData.regions) {
+    for (const mark of actor.userData.regions)
+      if (mark.material === plate) {
+        mark.worldToLocal(toEye.copy(view.camera.position))
+        toEye.multiply(mark.scale).normalize()
+        mark.visible = toEye.z < -0.38
+      }
+    return
+  }
+  const marks = (actor.userData.regions = [])
+  for (const { name, center, radius, bone } of regions[index]) {
+    if (name === 'body') continue
+    const joint = actor.userData.parts[bone]
+    const mark = new T.Mesh(sphere, name === 'visor' ? plate : weak)
+    mark.scale.set(...radius)
+    mark.position.set(...center).sub(joint.userData.rest)
+    mark.renderOrder = name === 'visor' ? 102 : 101
+    joint.add(mark)
+    marks.push(mark)
+  }
+}
+function showZones(on) {
+  buttonLight('#zones', on)
+  const text = el('#targets')
+  text.hidden = !on
+  const names = ['Head', 'Head', 'Head + bile sacs', 'Head', 'Head + jaw', 'Helmet + visor']
+  text.textContent = names[index] + ' · ' + multiplier('head', index === 5) + '×'
+  const actor = view.actors.get(state.players[1].id)
+  for (const mark of actor?.userData.regions || []) mark.visible = on
+  if (on) highlight(actor)
+}
+
 function reset() {
   pitch = 0
   zoom = 1
@@ -73,6 +139,7 @@ function select(i) {
     y: i === 3 ? 0.26 : 0,
   }
   state.players = [camera, target]
+  showZones(el('#zones').getAttribute('aria-pressed') === 'true')
   camera.z = [-8.69, -9.58, -9.58, -9.78, -10.918, -9.39][i]
   for (const button of document.querySelectorAll('nav button'))
     button.setAttribute('aria-pressed', button.dataset.index === String(i))
@@ -119,12 +186,14 @@ function init() {
     turn = -2.95
   }
   el('#lamp').onclick = () => buttonLight('#lamp', (camera.vision = !camera.vision))
+  el('#zones').onclick = () => showZones(el('#zones').getAttribute('aria-pressed') !== 'true')
   el('#power').onclick = () => power(el('#power').getAttribute('aria-pressed') !== 'true')
   el('#motion').onclick = () => {
     mode = (mode + 1) % actions.length
     el('#motion').textContent = actions[mode]
   }
   el('#reset').onclick = () => {
+    showZones(false)
     select(index)
     power(true)
     camera.vision = true
@@ -156,6 +225,7 @@ function frame(now) {
   )
   camera.pitch = [-0.488, -0.245, -0.252, -0.117, 0.015, -0.206][index] + pitch
   view.draw(state, camera, false, prefs, dt, state.time, false)
+  if (!el('#targets').hidden) highlight(view.actors.get(q.id))
   el('#loading').hidden = true
   requestAnimationFrame(frame)
 }

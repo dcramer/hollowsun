@@ -235,6 +235,32 @@ try {
   await page.keyboard.up('e')
   await frame('cleared')
   console.log('Passed field purge with a live enemy Root')
+  // Use an actual Spitter projectile and the private WebSocket update,
+  // including when its owner is outside the team's chart.
+  const spitter = game.add(1, 'Bile')
+  const range = 5.5
+  Object.assign(spitter, {
+    k: 2,
+    safe: 0,
+    ammo: 8,
+    x: p.x + Math.sin(p.yaw) * range,
+    z: p.z - Math.cos(p.yaw) * range,
+    yaw: p.yaw + Math.PI,
+    pitch: 0.143,
+    y: 0,
+  })
+  p.safe = 0
+  await frame('visor-clear')
+  game.fire(spitter)
+  await until(() => p.visor)
+  await wait(245)
+  await frame('visor-hit')
+  await wait(680)
+  await frame('visor-slide')
+  await until(() => game.time - p.visor[0] > 2.4)
+  await frame('visor-clean')
+  game.remove(spitter)
+  console.log('Passed live Spitter visor impact and drainage')
   await page.keyboard.press('g')
   await page.waitForSelector('#comm:visible')
   await until(() => game.teams[0].commander === p.id)

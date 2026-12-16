@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { extname, resolve } from 'node:path'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game } from './game.js'
-import { clamp, teamSize, tech } from '../public/world.js'
+import { bileSeconds, clamp, teamSize, tech } from '../public/world.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const mime = {
@@ -280,8 +280,17 @@ export function start(
             const t = ws.team
             const view = (views[t] ??= game.surveys[t].frame(game, frame))
             const steps = muffledSteps(game, ws.listener, view, ws.beats)
-            if (steps.length) {
-              const privateFrame = JSON.stringify({ ...view, steps })
+            const p = ws.listener
+            const visor =
+              p.visor &&
+              p.hp &&
+              !game.end &&
+              game.teams[t].commander !== p.id &&
+              game.time - p.visor[0] < bileSeconds
+                ? p.visor
+                : undefined
+            if (steps.length || visor) {
+              const privateFrame = JSON.stringify({ ...view, steps, visor })
               ws.send(ws.gzip ? gzipSync(privateFrame, { level: 1 }) : privateFrame)
               continue
             }

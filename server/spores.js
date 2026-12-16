@@ -1,7 +1,25 @@
 // Brood ranged attacks stay in the simulation. Sweep the full distance
 // travelled each tick, including the partial segment when a spore expires.
 import { deckHit } from '../public/layout.js'
-import { alive, hitRadius, hitHeight, ductHeight, eyeHeight, hitBox, role } from '../public/world.js'
+import {
+  alive,
+  bileSeconds,
+  hitRadius,
+  hitHeight,
+  ductHeight,
+  eyeHeight,
+  hitBox,
+  role,
+} from '../public/world.js'
+
+import { playerContact } from './hitboxes.js'
+import { multiplier } from '../public/zones.js'
+
+function coatVisor(game, p, s, hit) {
+  if (!alive(p) || game.teams[0].commander === p.id) return
+  if (p.visor && game.time - p.visor[0] < bileSeconds + 0.8) return
+  p.visor = [+game.time.toFixed(3), +hit.u.toFixed(2), +hit.v.toFixed(2), s.id % 17]
+}
 export function spit(game, p, dx, dy, dz) {
   const thorn = p.kind === 'sentry'
   const k = thorn ? 5 : p.k
@@ -41,12 +59,22 @@ export function advanceSpores(game, dt) {
     for (const b of map.walls) at = Math.min(at, sweep(b))
     for (const vent of map.vents) at = Math.min(at, sweep(vent, ductHeight))
     for (const door of map.doors) at = Math.min(at, sweep(door, 4.8))
-    let target
+    let target, region
     for (const q of targets) {
       if (!alive(q) || q.safe > 0) continue
+      if (!q.kind) {
+        const contact = playerContact(q, game.time, s.x, s.y, s.z, dx, dy, dz, at, s.radius)
+        if (contact) {
+          region = contact
+          at = contact.at
+          target = q
+        }
+        continue
+      }
       const d = 2 * hitRadius(q)
       const hit = sweep(q.kind === 'cover' ? q : { x: q.x, z: q.z, w: d, d, h: hitHeight(map, q) }, q.y || 0)
       if (hit < at) {
+        region = undefined
         at = hit
         target = q.t ? null : q
       }
@@ -56,11 +84,13 @@ export function advanceSpores(game, dt) {
     s.y += dy * u
     s.z += dz * u
     if (at > 1 && s.left > 0) return true
+    const factor = at <= 1 && s.k !== 5 ? multiplier(region?.name, true) : 1
     if (target && at <= 1) {
       const source = players.find((p) => p.id === s.owner) || buildings.find((p) => p.id === s.owner)
-      const damage = s.damage * (target.kind ? 0.85 : 1)
+      const damage = s.damage * (target.kind ? 0.85 : factor)
       if (source && s.k !== 5) game.strike(target, damage, source, s.gear)
       else game.damage(target, damage, source)
+      if (s.k === 2 && region?.name === 'visor') coatVisor(game, target, s, region)
     }
     game.events.push([
       'splat',
@@ -70,6 +100,7 @@ export function advanceSpores(game, dt) {
       +s.y.toFixed(2),
       +s.z.toFixed(2),
       at <= 1 ? target?.id || 0 : 0,
+      factor > 1,
     ])
     return false
   })

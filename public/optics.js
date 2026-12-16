@@ -1,6 +1,7 @@
 import { DeckMirror, returnGLSL } from './returns.js'
 import { contactGLSL, resolveGLSL } from './contact.js'
 import { enamel } from './enamel.js'
+import { bileFilm, visorGLSL } from './visor.js'
 import { Air } from './air.js'
 import * as T from '/three/build/three.module.min.js'
 
@@ -34,6 +35,9 @@ export class Optics {
       contact: { value: this.contact?.texture },
       viewToWorld: { value: new T.Matrix4() },
       film: { value: enamel },
+      helmet: { value: false },
+      stain: { value: new T.Vector4(-1, 0, 0, 0) },
+      bile: { value: bileFilm() },
       plane: { value: this.deck?.target.texture },
       hasPlane: { value: false },
       spill: { value: this.spill?.texture },
@@ -157,9 +161,11 @@ export class Optics {
         gl_FragColor=vec4(rgb,1.);
       }`)
     this.finish = pass(`
+      ${visorGLSL}
       void main(){
         vec3 col=texture2D(sceneColor,p).rgb;
         vec3 bloom=texture2D(glow,p).rgb;
+        if(helmet)col=throughGlass(col,bloom);
         float len=length(p-.5);
         float light=max(max(col.r,col.g),col.b);
         float luma=dot(col,vec3(.28,.59,.13));
@@ -176,7 +182,10 @@ export class Optics {
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.finish)
     this.quad.frustumCulled = false
   }
-  draw(renderer, scene, cam, hands) {
+  draw(renderer, scene, cam, hands, visor, seconds) {
+    this.u.helmet.value = !!hands?.active && !hands.creature
+    if (visor) this.u.stain.value.set(seconds - visor[0], visor[1], visor[2], visor[3])
+    else this.u.stain.value.x = -1
     const w = renderer.domElement.width,
       h = renderer.domElement.height
     this.main.setSize(w, h)
@@ -256,6 +265,7 @@ export class Optics {
     step(this.finish, null)
   }
   dispose() {
+    this.u.bile.value.dispose()
     this.deck?.target.dispose()
     this.spill?.dispose()
     this.sampleLamp?.dispose()

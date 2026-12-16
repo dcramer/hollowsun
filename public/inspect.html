@@ -152,6 +152,13 @@
       aside button {
         margin-top: 8px;
       }
+      #targets {
+        color: #ffac6a;
+        max-width: 19em;
+        font:
+          13px/1.4 Mono,
+          monospace;
+      }
       aside button:after {
         content: '  ›';
         color: #ff8947;
@@ -227,12 +234,14 @@
     <aside aria-live="polite">
       <strong id="team"></strong><span id="scale"></span><span id="health"></span>
       <span id="ability"></span>
+      <span id="targets" hidden></span>
       <button id="module" title="Change the utility and turn the marine around"></button>
     </aside>
     <footer>
       <span>Drag to turn &nbsp; / &nbsp; Scroll to zoom</span>
       <div>
         <button id="motion">Idle</button>
+        <button class="light" id="zones" aria-pressed="false">Weak points</button>
         <button class="light" id="power" aria-pressed="true">Power</button>
         <button class="light" id="lamp" aria-pressed="true">Lamp</button>
         <button id="reset">Reset</button>

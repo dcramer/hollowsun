@@ -6,7 +6,7 @@ A browser FPS/RTS for two teams of five. Marines buy equipment at an Armory. Bro
 
 ![A Ravager and a Vanguard at the Fusion well](docs/station/fusion.png)
 
-The **Field manual** on the title screen opens a [3D viewer](public/inspect.html) in the running game. Drag to turn a character, scroll to zoom and use the motion button to cycle through idle, running and crouching. Switch the station power and flashlight independently. Select the Vanguard’s utility to see its mount from behind.
+The **Field manual** on the title screen opens a [3D viewer](public/inspect.html) in the running game. Drag to turn a character, scroll to zoom and use the motion button to cycle through idle, running and crouching. **Weak points** shows critical hitboxes in orange and the marine's front visor in blue. Switch the station power and flashlight independently. Select the Vanguard’s utility to see its mount from behind.
 
 [Character portraits](docs/station/cast.png) · [Vanguard equipment](docs/station/utilities.png) · [Compare the previous and current WebGL scenes](docs/station/compare.html) · [Coolant intake](docs/station/coolant.png) · [Biosphere canopy](docs/station/biosphere.png) · [Reactor](docs/station/reactor.png)
 
@@ -50,7 +50,9 @@ The Node process serves the browser client, the live room list at `/rooms` and t
 
 Read the large number on the [Vanguard cuff](docs/station/cuff.png) for rounds loaded and the smaller number for reserve. **04 / 093** means four loaded and 93 left in reserve. The digits turn orange when low. The bar fills in amber during a [reload](docs/station/reload.png). Raise the [sights](docs/station/scope.png) to see the same numbers on the rear display.
 
-There is no field crosshair. Against a fresh Skitter, four Vesper hits take 0.60 seconds from the first hit to the last. A single miss costs 0.20 seconds. At close range a Skitter needs three strikes in the open or two with a successful ambush.
+There is no field crosshair. Against a fresh Skitter, four Vesper body hits take 0.60 seconds from the first hit to the last. Three head hits take 0.40 seconds. A single miss costs 0.20 seconds. At close range a Skitter needs three strikes in the open or two with a successful ambush.
+
+[Watch a Spitter hit the visor](docs/station/visor.mp4). A direct hit on the glass briefly smears part of the marine's view. The film slides off on its own. [See which parts of each body take extra damage](DESIGN.md#weak-points).
 
 Listen for splashes near [Coolant](docs/station/coolant.png). Gates muffle sound until the passages open. Under **Settings**, adjust **Your footsteps** to change your own steps, landings and splashes independently of allies and enemies. The **Music** slider controls the score.
 
