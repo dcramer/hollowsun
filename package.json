@@ -30,8 +30,5 @@
   "devDependencies": {
     "playwright": "1.57.0",
     "prettier": "^3.10.2"
-  },
-  "volta": {
-    "node": "26.15.0"
   }
 }
