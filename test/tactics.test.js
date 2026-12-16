@@ -111,7 +111,7 @@ test('A hidden pack waits for a teammate to commit before closing on a distant t
 })
 test('Observed specialized equipment affects research temporarily. Hidden opposition cannot alter it', () => {
   const { game, hunter, walls } = passage()
-  const plan = (game.plans[0] = opening(0, 0))
+  const plan = (game.plans[0] = opening(game, 0, 0))
   hunter.k = 3
   walls.push({ kind: 'wall', x: 4, z: 0, w: 0.3, h: 5, d: 6 })
   assess(game, 0)

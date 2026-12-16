@@ -13,7 +13,7 @@ for (let i = 0; i < count; i++) {
   // Across 36 consecutive seeds each of the nine strategy matchups plays
   // all four station layouts, independent of the PRNG's first draw.
   if (process.argv[4] === 'matrix') {
-    game.plans = [4, 12].map((stride, t) => opening(t, (Math.floor(seed / stride) % 3) / 3))
+    game.plans = [4, 12].map((stride, t) => opening(game, t, (Math.floor(seed / stride) % 3) / 3))
   }
   const stats = game.teams.map(() => ({
     bySource: {},

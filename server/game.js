@@ -195,7 +195,7 @@ export class Game {
     this.map.sites = siteBoxes(this.buildings)
     for (const p of this.players) this.initialize(p)
     if (this.bots) for (let t = 0; t < 2; t++) while (this.count(t) < this.size) this.add(t, null)
-    this.plans = [opening(0), opening(1)]
+    this.plans = [opening(this, 0), opening(this, 1)]
   }
   count(t, humans = false) {
     return this.players.filter((p) => p.t === t && (!humans || !p.bot)).length
@@ -242,7 +242,6 @@ export class Game {
       nextBuy: 0,
       gear: null,
       lost: 0,
-      sector: (p.t ? [1, 2, 0] : [1, 0, 2])[p.slot % 3],
       seq: 0,
     })
     this.spawn(p, true)

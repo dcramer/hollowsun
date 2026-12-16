@@ -352,14 +352,16 @@ Each core or hive starts at 2,575 HP. Before minute 21, the shield passes 10% of
 
 Each side independently picks a [plan](server/strategy.js) on round reset. Every plan sends a pair to its first crossing, reserves a defender for the home well and sends a scout along another route. Scouts approach the last doorway quietly and Skitters can crouch in darkness to prepare a pounce. Once the team has income and 75 seconds have passed, the scout can bypass a contested ring to search for the enemy base. The first two raiders search different bays and share sightings.
 
+The pair and scout compare travel from their own bay using the paths available to their starting bodies. They swap outer crossings if doing so saves the pair over eight metres. Brood takes Coolant from Dock B and Biosphere from Med Lab. Neither side needs to know the other team's starting location. The two central plans still open at Fusion.
+
 | Side | Plan | First crossing | Early research priorities |
 | --- | --- | --- | --- |
 | Vanguard | Escort | Coolant | Plating, Overcharge, Recon optics |
 | Vanguard | Crossfire | Fusion | Overcharge, Plating, Recon optics |
 | Vanguard | Entrench | Coolant | Plating, Foundry, Overcharge, Field medicine |
-| Brood | Hunt | Biosphere | Frenzy, Moon silk, Carapace |
+| Brood | Hunt | Coolant or Biosphere | Frenzy, Moon silk, Carapace |
 | Brood | Stampede | Fusion | Carapace, Frenzy, Spore farm, Giant strain |
-| Brood | Overgrow | Biosphere | Frenzy, Spore farm, Carapace |
+| Brood | Overgrow | Coolant or Biosphere | Frenzy, Spore farm, Carapace |
 
 Every six seconds the director checks for exposed enemies and working sentries around the wells. The pair can switch routes after 24 seconds, prioritizing threatened production and avoiding approaches with too many defenders. Heavy opposition on two fronts brings heavy research forward. Available support units heal nearby allies. Spitters and Vigil users keep their distance while close-range teammates advance. A base alarm recalls one autonomous teammate, or two below half integrity. A human commander controls spending and explicit orders override autonomous patrols.
 

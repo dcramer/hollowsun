@@ -192,7 +192,7 @@ export function objective(game, p) {
   // without ever checking the bay behind it.
   const scout = !survey.stronghold && p.slot === 2 && team.rigs && game.time >= 75
   if (!scout && (!assault || p.slot % 3 === 1)) {
-    const target = points[p.sector]
+    const target = points[game.plans[p.t].sectors[p.slot % 3]]
     if (target.owner !== p.t) return target
     if (reserve && enemy.owner !== p.t) return enemy
     const open = points.slice(0, 3).filter((n) => n.owner !== p.t)

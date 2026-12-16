@@ -15,9 +15,36 @@ const openings = [
     ['Overgrow', [2, 0, 1], ['power', 'industry', 'armor', 'wings']],
   ],
 ]
-export function opening(t, roll = Math.random()) {
-  const [name, lanes, tech] = openings[t][Math.floor(roll * openings[t].length)]
-  return { name, lanes, tech, focus: lanes[0], committed: 24, rotations: 0, threats: [0, 0, 0] }
+// Compare walkable routes from the team's own deployment bay. The far
+// scout swaps with the pair when it would save over a second of running.
+// Keep the central formation and research order in either orientation.
+export function opening(game, t, roll = Math.random()) {
+  const [name, order, tech] = openings[t][Math.floor(roll * openings[t].length)]
+  const home = game.cores[t]
+  const start = { x: home.x + home.dx * 5, z: home.z }
+  function length(i) {
+    let total = 0,
+      at = start
+    for (const next of game.routes[t](at, game.points[i])) {
+      total += dist(at, next)
+      at = next
+    }
+    return total
+  }
+  const usual = t ? 2 : 0
+  const flip = length(usual) > length(2 - usual) + 8
+  const lanes = flip ? order.map((i) => 2 - i) : order
+  const near = flip ? 2 - usual : usual
+  return {
+    name,
+    lanes,
+    tech,
+    sectors: [1, near, 2 - near],
+    focus: lanes[0],
+    committed: 24,
+    rotations: 0,
+    threats: [0, 0, 0],
+  }
 }
 export function nextProject(game, t) {
   const team = game.teams[t]

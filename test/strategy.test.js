@@ -14,7 +14,7 @@ test('Each side has three distinct legal openings with paired routes and researc
     const team = game.teams[t]
     const pair = game.players.filter((q) => q.t === t && [1, 4].includes(q.slot))
     for (const roll of [0, 0.5, 0.99]) {
-      const plan = (game.plans[t] = opening(t, roll))
+      const plan = (game.plans[t] = opening(game, t, roll))
       names.add(plan.name)
       routes.add(plan.focus)
       for (const p of pair) assert.equal(objective(game, p), game.points[plan.focus])
@@ -37,7 +37,7 @@ test('Each side has three distinct legal openings with paired routes and researc
 
 test('A pair rotates away from a scouted defense, holds its course and returns to save production', () => {
   const game = new Game(5, true, () => 0)
-  const plan = (game.plans[0] = opening(0, 0))
+  const plan = (game.plans[0] = opening(game, 0, 0))
   const pilot = game.players.find((p) => !p.t && p.slot === 1)
   const well = game.points[0]
   const thorn = { x: well.x, z: well.z, h: 2, hp: 112, t: 1, kind: 'sentry' }
@@ -138,4 +138,20 @@ test('A Spitter tries to keep distance from a pursuing marine', () => {
   think(game, medic)
   assert.equal(medic.focus, marine.id)
   assert(medic.input.f < 0)
+})
+
+test('The near and far crossings follow the team spawn without scouting the opposing bay', () => {
+  for (let i = 0; i < 4; i++) {
+    const game = new Game(5, true, () => i)
+    const plan = opening(game, 1, 0)
+    const near = i < 2 ? 0 : 2
+    assert.equal(plan.focus, near)
+    assert.equal(plan.sectors[2], 2 - near)
+    assert.equal(opening(game, 1, 0.5).focus, 1)
+    assert(!game.surveys[1].stronghold)
+    game.plans[1] = plan
+    for (const q of game.players.filter((p) => p.t && [1, 2, 4].includes(p.slot))) {
+      assert.equal(objective(game, q), game.points[q.slot === 2 ? 2 - near : near])
+    }
+  }
 })
