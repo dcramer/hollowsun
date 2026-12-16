@@ -175,7 +175,10 @@ export function objective(game, p) {
   // crossing, even if the pair is recalled to protect a producing rig.
   if (!assault) {
     const plan = game.plans[p.t]
-    if (p.slot === 1 || p.slot === 4) {
+    // A failed solo raid is a chance to reinforce the next crossing.
+    // Help secure a second rig before risking the same trip again.
+    const regrouping = p.slot === 2 && p.detour?.until > game.time && team.rigs < 2
+    if (p.slot === 1 || p.slot === 4 || regrouping) {
       const n = points[plan.focus]
       if (n.owner !== p.t || n.rig !== 'online' || n.contested || plan.threats[plan.focus]) return n
       const next = plan.lanes.map((i) => points[i]).find((q) => q.owner !== p.t || q.rig !== 'online')
@@ -200,7 +203,32 @@ export function objective(game, p) {
   // Slots 0 and 2 are usually first through. Send them to opposite bays.
   const bay = p.slot === 2 ? 1 : p.slot % 2
   const core = survey.stronghold || candidates[bay] || candidates[0] || enemy
+  // After a failed crossing, stage the next attempt at a different well.
+  // Only the bot's own death location and allied reports inform the choice.
+  if (p.detour && p.detour.until > game.time) {
+    const via = points[p.detour.via]
+    if (dist(p, via) > game.map.rad && (p.x - via.x) * (p.t ? 1 : -1) > 0)
+      return { x: via.x, z: via.z, id: 'flank' + via.id, run: true }
+  }
+  p.detour = null
   return { x: core.x + (core.dx || 0) * 5, z: core.z, id: core.name, run: true }
+}
+export function reconsider(game, p) {
+  if (!p.bot || p.order || p.carrying || typeof p.goal !== 'string') return
+  if (!homes[1 - p.t].some((h) => h.name === p.goal) && !p.goal.startsWith('flank')) return
+  const plan = game.plans[p.t]
+  let best = Infinity
+  for (const i of plan.lanes) {
+    const via = game.points[i]
+    const score =
+      plan.threats[i] * 2 +
+      (via.owner === p.t ? 0 : 1) +
+      (Math.abs(via.z - p.z) < 15 ? 5 : 0) +
+      (p.goal === 'flank' + via.id ? 4 : 0)
+    if (score >= best) continue
+    best = score
+    p.detour = { via: i, until: game.time + 51 }
+  }
 }
 export function think(game, p) {
   const { map, players, buildings } = game
@@ -318,7 +346,9 @@ export function think(game, p) {
       darkness(map, p) > 0.35 ||
       darkness(map, { x: p.x + 6 * Math.sin(heading), z: p.z - 6 * Math.cos(heading) }) > 0.53
   p.yaw = heading
-  if (regroup(game, p, enemy, near)) return
+  const retreat = regroup(game, p, enemy, near)
+  if (retreat && (!enemy || role(p).mag === 1 || p.reload || !p.ammo)) return
+  const withdrawal = retreat ? { yaw: p.yaw, f: input.f, r: input.r } : null
   if (p.carrying) {
     input.f = moving ? 1 : 0
     input.sprint = true
@@ -437,6 +467,16 @@ export function think(game, p) {
       game.time >= p.trackAt &&
       (!role(p).reach || near < role(p).reach) &&
       Math.random() < (enemy.kind ? 0.98 : p.t ? 0.65 : 0.48)
+    if (withdrawal) {
+      // Keep shooting on the way to cover. Turning to lead the target
+      // must not rotate the escape vector into the wall.
+      const delta = withdrawal.yaw - p.yaw
+      input.f = withdrawal.f * Math.cos(delta) - withdrawal.r * Math.sin(delta)
+      input.r = withdrawal.f * Math.sin(delta) + withdrawal.r * Math.cos(delta)
+      input.reload = false
+      input.aim = false
+      return
+    }
     if ((skill === 1 && p.hp < 100) || (skill === 2 && p.hp < 78)) input.skill = true
     // Let the point player close in. A Spitter or a Vigil user hangs back
     // so the rest of the squad can screen them. Explicit orders take priority.

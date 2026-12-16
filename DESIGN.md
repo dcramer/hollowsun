@@ -367,7 +367,9 @@ Every six seconds the director checks for exposed enemies and working sentries a
 
 Bots choose actions every 140–230 ms and turn on the 30 Hz simulation clock. Their feet can keep moving toward a doorway while their eyes follow a contact. They have to face a target to attack. After losing sight, they can watch the last observed position for 1.15 seconds. A wall blocks further updates to that position.
 
-Two nearby teammates with the same target look for room to approach on opposite sides. A concealed Skitter can hold its pounce until a packmate commits. An injured bot or a reloading shooter checks nearby routes for shelter, including a crouched position behind a low barrier. A paid unit seeks cover sooner. A direct movement order or a fragment delivery takes priority over this retreat.
+Two nearby teammates with the same target look for room to approach on opposite sides. A concealed Skitter can hold its pounce until a packmate commits. An injured bot or a reloading shooter checks nearby routes for shelter, including a crouched position behind a low barrier. A paid unit seeks cover sooner. Shooters with rounds left can fire during the retreat and wait until they break sight to reload. A direct movement order or a fragment delivery takes priority over this retreat.
+
+After a failed raid, the bot remembers the crossing for its next life. It tries a different well, favoring friendly territory and fewer reported defenders. A scout on a team with fewer than two producing rigs helps the pair establish supply first. The detour expires after 51 seconds or on reaching the crossing. It reveals no new information about the enemy.
 
 When a patrol sees a Luna or a Vigil, the director can bring forward Moon silk or Recon optics for its own side. A sighting of a Behemoth or a Bastion user favors armor and heavy units. The report expires after 90 seconds. Orders still require the usual resources, prerequisites and research time.
 

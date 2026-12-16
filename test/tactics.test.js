@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../server/game.js'
-import { think } from '../server/ai.js'
+import { think, objective } from '../server/ai.js'
 import { flank, setIntent, steer, shelter } from '../server/tactics.js'
 import { opening, assess, nextProject } from '../server/strategy.js'
 
@@ -74,7 +74,11 @@ test('A wounded bot breaks sight to reload, unless already sent on an order', ()
   assert(refuge.covered && refuge.z > 0)
   Object.assign(marine, { ammo: 4, hp: 24, hurt: 3 })
   think(game, marine)
-  assert(marine.input.reload && marine.input.r > 0 && marine.fallback.covered)
+  assert(!marine.input.reload && marine.input.r > 0 && marine.fallback.covered)
+  const { x, z } = marine.fallback
+  Object.assign(marine, { x, z })
+  think(game, marine)
+  assert(!marine.focus && marine.input.reload)
   marine.order = { x: 5, z: 0, until: 10 }
   think(game, marine)
   assert.equal(marine.fallback, null)
@@ -118,4 +122,25 @@ test('Observed specialized equipment affects research temporarily. Hidden opposi
   game.time = 91
   assert.equal(nextProject(game, 0), 'armor')
   assert.equal(plan.tech[0], 'armor')
+})
+
+test('A scout that dies on a raid changes its crossing and clears that plan after arrival', () => {
+  const game = new Game(5, true, () => 2)
+  const p = game.players.find((q) => !q.t && q.slot === 2)
+  game.time = 105
+  game.teams[0].rigs = 2
+  p.safe = 0
+  p.goal = objective(game, p).id
+  assert.equal(p.goal, 'Med Lab')
+  p.z = game.points[2].z
+  game.damage(p, 1000)
+  game.spawn(p)
+  game.teams[0].rigs = 1
+  assert.equal(objective(game, p), game.points[game.plans[0].focus])
+  game.teams[0].rigs = 2
+  const waypoint = objective(game, p)
+  assert.match(waypoint.id, /^flank[AB]$/)
+  Object.assign(p, { x: waypoint.x, z: waypoint.z })
+  assert.equal(objective(game, p).id, 'Med Lab')
+  assert(!p.detour)
 })

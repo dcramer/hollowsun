@@ -64,7 +64,7 @@ import {
   move,
   blocked,
 } from '../public/world.js'
-import { navigation, think, automate } from './ai.js'
+import { navigation, think, automate, reconsider } from './ai.js'
 
 const names =
   'Kestrel Dune Vesper Comet Cinder Drift Nomad Jinx Tempest Halo Ibis Atlas Nova Rook Ash Talon Vega Pyre Helix Coda Aster Pike Fable Onyx Lynx Copper Fuse Scout Echo Mica Vex Storm'.split(
@@ -235,6 +235,7 @@ export class Game {
       deliveries: 0,
       carrying: false,
       order: null,
+      detour: null,
       lumen: startingLumen,
 
       paid: 0,
@@ -381,6 +382,7 @@ export class Game {
       dead: 0,
       input: {},
       path: null,
+      goal: null,
       focus: null,
       intent: null,
       fallback: null,
@@ -637,6 +639,7 @@ export class Game {
     if (q.site && !q.t && !q.build) this.trip[this.points.findIndex((n) => n.id === q.site)] = this.time + 11
     if (q.site) this.events.push(['lost', q.t, q.site])
     if (!q.kind) {
+      reconsider(this, q)
       const team = this.teams[q.t]
       q.dead =
         team.hasten &&
