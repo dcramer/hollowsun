@@ -20,10 +20,12 @@ Use Node 22 or newer and a desktop browser with WebGL 2, hardware acceleration, 
 
 ```sh
 npm ci
-npm start
+npm run play
 ```
 
-The server prepares navigation for all four start pairs before accepting connections. Once it prints the listening address, open [localhost on port 3000](http://localhost:3000). **Quick Play** joins the public match immediately.
+Run `npm ci` once after cloning. Then use `npm run play` to start a local game and open your default browser. Under WSL the server runs in Linux and the browser opens in Windows. The launcher waits for navigation to load and reuses an existing game on the same port. The default is [localhost on port 3000](http://localhost:3000). To use another port in WSL, run `PORT=3002 npm run play`. Press **Ctrl+C** in the terminal that started the server to stop it.
+
+**Quick Play** joins the public match immediately. For LAN hosting or a server without a browser, use `npm start`.
 
 Choose **Match Browser** to create a private 5v5. Use **Invite** in the [ready room](docs/station/ready-room.png) or **Esc → Invite link** in play. For a LAN game, open the host machine's LAN address before copying the link. Leave AI fill on to play with fewer than ten people. Turn it off to reserve all ten spots for people. Once both sides are full and every human is ready, a shared three-second countdown starts. Cancel ready or disconnect to stop the countdown. For immediate practice, turn off the ready check when creating the room.
 

@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { extname, resolve } from 'node:path'
+import { extname, resolve, sep } from 'node:path'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game } from './game.js'
 import { ReadyCheck } from './ready.js'
@@ -114,7 +114,7 @@ export function start(
       const base = /^\/(three\/build\/|@fontsource\/[\w-]+\/files\/)/.test(file) ? 'node_modules' : 'public'
       const path = resolve(root, base, '.' + file)
       const type = mime[extname(path)]
-      if (!type || !path.startsWith(root + base + '/')) throw Error()
+      if (!type || !path.startsWith(root + base + sep)) throw Error()
       await sendFile(req, res, path, type)
     } catch {
       res.writeHead(404)
