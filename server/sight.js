@@ -22,6 +22,7 @@ export class Survey {
   scout(game, allies) {
     const enemy = game.cores[1 - this.t]
     if (game.end || this.sees(allies, enemy)) {
+      if (!game.end) this.discovered ??= Math.round(game.time)
       this.stronghold = { ...enemy }
     } else if (!this.stronghold) {
       for (const candidate of homes[enemy.t]) {

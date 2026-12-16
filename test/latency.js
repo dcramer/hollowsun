@@ -17,7 +17,7 @@ export async function delayedMatch(url, currentGame) {
   const users = []
   const open = async (i, ticket) => {
     const socket = new WebSocket(url, { autoPong: false })
-    const link = { socket, delay: 15 + 8 * i, first: null }
+    const link = { socket, chats: [], delay: 15 + 8 * i, first: null }
     users[i] = link
     // Keep the writes ordered while varying the round trip by up to 12 ms.
     let phase = 0
@@ -35,6 +35,7 @@ export async function delayedMatch(url, currentGame) {
       const data = JSON.parse(binary ? gunzipSync(buf) : buf)
       setTimeout(() => {
         if (data.type === 'welcome') link.info = data
+        else if (data.type === 'chat') link.chats.push(data.text)
         else if (data.players) {
           link.state = data
           if (data.time > 0 && !data.lobby) link.first ??= data.time
@@ -48,6 +49,8 @@ export async function delayedMatch(url, currentGame) {
       code: 'LAUNCH',
       create: !i && !ticket,
       bots: false,
+      sideSwap: true,
+      readyCheck: false,
       team: i % 2,
       size: 5,
       ticket,
@@ -60,6 +63,8 @@ export async function delayedMatch(url, currentGame) {
   try {
     const lead = await open(0)
     const game = currentGame()
+    assert(lead.info.sideSwap)
+    const original = game.opening
     const p = game.players[0]
     const start = [p.x, p.z, p.ammo, game.teams[0].funds]
     ready(lead)
@@ -134,10 +139,61 @@ export async function delayedMatch(url, currentGame) {
     await until(() => users.every((u) => u.state.end?.winner === 0))
     game.end.reset = game.time + 0.02
     await until(() => users.every((u) => u.state.round === 2 && u.state.lobby))
+    assert.equal(game.opening, original)
+    const reports = lead.state.lobby.reports
+    assert.equal(reports.length, 1)
+    for (const [i, u] of users.entries()) {
+      const t = 1 - (i % 2)
+      const row = u.state.players.find((q) => q[0] === u.info.id)
+      assert.equal(row[1], t)
+      assert.equal(u.state.teams[t].funds, 84)
+      assert.equal(u.state.teams[1 - t].funds, undefined)
+      assert.deepEqual(
+        u.state.buildings.filter((b) => b.kind === 'core').map((b) => b.t),
+        [t],
+      )
+      assert.deepEqual(u.state.lobby.ready, [])
+      assert.equal(u.state.calls.length, 0)
+    }
+    assert.equal(reports[0].sides[1].minHumans, 5)
+    lead.send({ type: 'chat', round: 1, text: 'previous' })
     lead.send({ type: 'ready', round: 1, ready: true })
     await sleep(220)
     assert.deepEqual(lead.state.lobby.ready, [])
     assert.equal(game.time, 0)
+    lead.send({ type: 'chat', round: 2, text: 'new side' })
+    await until(() => users.every((u, i) => i % 2 || u.chats.length))
+    await sleep(170)
+    for (const [i, u] of users.entries()) assert.deepEqual(u.chats, i % 2 ? [] : ['new side'])
+    resumed.socket.terminate()
+    await until(() => lead.state.lobby?.reconnecting.includes(resumed.info.id))
+    const returner = await open(9, resumed.info.ticket)
+    assert.equal(returner.info.team, 0)
+    assert.equal(returner.info.id, resumed.info.id)
+    assert.deepEqual(returner.state.lobby.reports, reports)
+    for (const u of users) ready(u)
+    await until(() => users.every((u) => !u.state.lobby))
+    assert(!lead.state.reports && !lead.state.end && !lead.state.totals)
+    lead.send({ type: 'command', round: 1 })
+    await sleep(130)
+    assert.equal(game.teams[1].commander, 0)
+    lead.send({ type: 'command', round: 2 })
+    await until(() => game.teams[1].commander === p.id)
+    const raid = Math.round(game.time)
+    game.damage(game.cores[0], 1e6)
+    await until(() => users.every((u) => u.state.end?.reports.length === 2))
+    const pair = lead.state.end.reports
+    assert.deepEqual(
+      pair.map((r) => r.winner),
+      [0, 1],
+    )
+    assert.equal(pair[1].sides[1].firstRaid, raid)
+    game.end.reset = game.time + 0.02
+    await until(() => users.every((u) => u.state.round === 3 && u.state.lobby))
+    assert.notEqual(game.opening, original)
+    assert.deepEqual(lead.state.lobby.reports, pair)
+    assert.equal(p.t, 0)
+    console.log('Passed paired side switch, hidden state, chat, rejoin and two-round report')
     console.log(
       'Passed synchronized 5v5, 30–174 ms simulated RTT plus jitter, cancellation on disconnect, rejoin, bounded rewind and reset',
     )

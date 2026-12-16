@@ -146,7 +146,7 @@ export class Game {
     this.map.forts = []
     this.map.sites = []
     this.relic = null
-    this.opening = this.chooseOpening()
+    this.opening = this.sideSwap ? this.sideSwap.next(this) : this.chooseOpening()
     const starts = openingBases(this.opening)
     setBases(this.map, starts)
     this.openPaths(0)
@@ -156,7 +156,17 @@ export class Game {
     this.first = 0
     this.nextAI = 6
     this.nextScout = 0
+    this.previous = this.end?.reports
     this.end = null
+    // Keep live totals separate from replicated team and survey state.
+    this.totals = [0, 1].map(() => ({
+      kills: 0,
+      firstRig: null,
+      firstRaid: null,
+      firstPaid: null,
+      breach: null,
+      minHumans: this.size,
+    }))
     this.teams = [blankTeam(0), blankTeam(1)]
     this.events = []
     this.spores = []
@@ -234,6 +244,7 @@ export class Game {
       caps: 0,
       deliveries: 0,
       carrying: false,
+      lastInput: 0,
       order: null,
       detour: null,
       lumen: startingLumen,
@@ -397,6 +408,7 @@ export class Game {
     })
   }
   refit(p, k, u, total) {
+    if (total > 0) this.totals[p.t].firstPaid ??= Math.round(this.time)
     p.paid = total
     p.u = u
     if (k === p.k) return
@@ -632,6 +644,7 @@ export class Game {
       this.events.push(['alert', q.t, q.site || q.kind])
       q.alert = this.time + 12
     }
+    if (q.kind === 'core' && n > 0) this.totals[1 - q.t].firstRaid ??= Math.round(this.time)
     q.hp = Math.max(0, q.hp - n)
     if (!q.kind) q.hurt = 5
     if (alive(q)) return
@@ -655,7 +668,10 @@ export class Game {
       q.gear = null
       q.deaths++
       q.walk = 0
-      if (killer?.name) killer.kills++
+      if (killer?.name) {
+        killer.kills++
+        this.totals[killer.t].kills++
+      }
       this.events.push(['kill', killer?.name || killer?.kind || 'Rift storm', q.name, q.t, killer?.id, q.id])
     }
   }
@@ -1050,6 +1066,7 @@ export class Game {
       team.rigs = this.points.filter((n) => n.owner === t && n.rig === 'online').length
       team.funds = Math.min(500, team.funds + teamIncome(team.rigs) * dt)
       team.score += team.rigs * dt
+      if (team.rigs) this.totals[t].firstRig ??= Math.round(this.time)
       for (const p of this.players)
         if (p.t === t && alive(p)) {
           p.lumen = Math.min(60, p.lumen + personalIncome(team.rigs) * dt)
@@ -1080,6 +1097,7 @@ export class Game {
         const key = team.project.kind
         team.project = null
         team[key] = true
+        if (key === 'breach') this.totals[t].breach = Math.round(this.time)
         if (key === 'armor')
           for (const q of this.players)
             if (q.t === t && alive(q)) {
@@ -1091,6 +1109,22 @@ export class Game {
       team.surge = Math.max(0, team.surge - dt)
       team.storm = Math.max(0, team.storm - dt)
     })
+  }
+  report(winner, timeout) {
+    return {
+      round: this.round,
+      seconds: Math.round(this.time),
+      winner,
+      timeout,
+      sides: this.teams.map((team, t) => ({
+        ...this.totals[t],
+        discovered: this.surveys[t].discovered ?? null,
+        bay: this.cores[t].name,
+        remaining: Math.ceil(this.cores[t].hp),
+        rigSeconds: Math.round(team.score),
+        deliveries: team.deliveries,
+      })),
+    }
   }
   tick(dt) {
     this.time += dt
@@ -1111,7 +1145,13 @@ export class Game {
     }
     this.first = 1 - this.first
     for (const t of [this.first, 1 - this.first]) {
-      for (const p of this.players) if (p.t === t) this.tickPlayer(p, dt)
+      let humans = 0
+      for (const p of this.players)
+        if (p.t === t) {
+          if (!p.bot && !p.detached) humans++
+          this.tickPlayer(p, dt)
+        }
+      this.totals[t].minHumans = Math.min(this.totals[t].minHumans, humans)
     }
     for (const p of this.players)
       if (alive(p)) {
@@ -1192,11 +1232,11 @@ export class Game {
     }
     if (this.time >= roundTime || this.cores.some((b) => !alive(b))) {
       const lead = this.cores[0].hp - this.cores[1].hp || this.teams[0].score - this.teams[1].score
-      this.end = {
-        winner: lead === 0 ? -1 : lead > 0 ? 0 : 1,
-        reset: this.time + 15,
-        timeout: this.time >= roundTime,
-      }
+      const winner = lead === 0 ? -1 : lead > 0 ? 0 : 1
+      const timeout = this.time >= roundTime
+      const report = this.report(winner, timeout)
+      const reports = this.sideSwap && this.round % 2 === 0 ? [...this.previous, report] : [report]
+      this.end = { winner, reset: this.time + 15, timeout, reports }
     }
   }
   snapshot() {

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { extname, resolve, sep } from 'node:path'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game } from './game.js'
-import { ReadyCheck } from './ready.js'
+import { ReadyCheck, SideSwap } from './ready.js'
 import { rewindTicks } from './hitboxes.js'
 import { bileSeconds, clamp, teamSize, tech } from '../public/world.js'
 
@@ -97,6 +97,7 @@ export function start(
       size: g?.size || channels[code],
       bots: g?.bots ?? true,
       waiting: !!rooms.get(code)?.check,
+      sideSwap: !!g?.sideSwap,
       counts: g ? [g.count(0, true), g.count(1, true)] : [0, 0],
       time: g?.time || 0,
     }
@@ -199,7 +200,8 @@ export function start(
           if (rooms.size >= 24) return ws.close(4000, 'Server at capacity')
           const game = new Simulation(size || m.size, !!size || m.bots !== false)
           game.networked = true
-          const readyCheck = !size && m.readyCheck !== false
+          if (!size && m.sideSwap === true) game.sideSwap = new SideSwap()
+          const readyCheck = !size && (!!game.sideSwap || m.readyCheck !== false)
           room = { code, game, clients: new Set(), readyCheck, check: readyCheck ? new ReadyCheck() : null }
           rooms.set(code, room)
         } else if (m.create) return ws.close(4000, 'Code already taken')
@@ -221,7 +223,6 @@ export function start(
         if (!p) return ws.close(4000, 'Team full')
         ticket = randomUUID()
         tickets.set(ticket, { room, p, ws, deadline: Infinity })
-        ws.team = p.t
         ws.listener = p
         ws.beats = new WeakMap()
         ws.gzip = m.gzip === true
@@ -233,7 +234,7 @@ export function start(
         return
       }
       const g = room.game
-      if (m.round !== undefined && m.round !== g.round) return
+      if ((g.sideSwap || m.round !== undefined) && m.round !== g.round) return
       if (room.check && m.type !== 'chat') {
         if (m.type === 'ready' && m.round === g.round) room.check.change(p, m.ready)
         return
@@ -267,7 +268,7 @@ export function start(
         if (text) {
           chatAt = now
           for (const client of room.clients)
-            if (client.team === p.t) send(client, { type: 'chat', name: p.name, text })
+            if (client.listener.t === p.t) send(client, { type: 'chat', name: p.name, text })
         }
       } else if (['kit', 'buy', 'command', 'act', 'fortify', 'help', 'ack'].includes(m.type)) {
         // Rapidly leaving command after a placement must not drop the key.
@@ -310,20 +311,21 @@ export function start(
           const round = game.round
           game.tick(dt)
           if (room.readyCheck && game.round !== round) {
+            for (const ws of clients) ws.beats = new WeakMap()
             room.check = new ReadyCheck()
             lobby = room.check.step(game)
           }
         }
         if (step % 2 === 0) {
           const frame = game.snapshot()
-          if (lobby) frame.lobby = lobby
+          if (lobby) frame.lobby = { ...lobby, reports: game.previous }
           // Allies share one packet. Enemy positions do not cross blind partitions.
           const views = [],
             states = [],
             packets = []
           for (const ws of clients) {
             if (ws.readyState !== WebSocket.OPEN || ws.bufferedAmount >= 131072) continue
-            const t = ws.team
+            const t = ws.listener.t
             const view = (views[t] ??= game.surveys[t].frame(game, frame))
             const steps = muffledSteps(game, ws.listener, view, ws.beats)
             const p = ws.listener
@@ -352,7 +354,7 @@ export function start(
     for (const ws of sockets.clients) {
       // Allow a joined client to miss one reply. The input timeout above
       // still stops movement within 400 ms of the last input.
-      if (ws.missed >= (ws.team === undefined ? 1 : 2)) ws.terminate()
+      if (ws.missed >= (ws.listener ? 2 : 1)) ws.terminate()
       else {
         ws.missed++
         ws.ping()
