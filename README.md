@@ -16,7 +16,7 @@ The **Field manual** on the title screen opens a [3D viewer](public/inspect.html
 
 ## Play
 
-Use Node 22 or newer and a desktop browser with WebGL 2, hardware acceleration, a keyboard and a mouse.
+Use Node 26 or newer and a desktop browser with WebGL 2, hardware acceleration, a keyboard and a mouse. Volta users automatically get the version pinned in `package.json`.
 
 ```sh
 npm ci

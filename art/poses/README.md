@@ -28,7 +28,7 @@ npm run browser
 
 ## Rebuild the source scene
 
-[rigs.mjs](rigs.mjs) loads the browser meshes in Node 24, including the additional hinges and the weights defined in [vanguard.js](../../public/vanguard.js). [actions.py](actions.py) defines the starting poses, timing, foot paths and two-link leg solves. [combat.py](combat.py) keys five strikes on those armatures. The rebuild uses Blender’s bundled Python and the project’s Node dependencies.
+[rigs.mjs](rigs.mjs) loads the browser meshes in Node 26, including the additional hinges and the weights defined in [vanguard.js](../../public/vanguard.js). [actions.py](actions.py) defines the starting poses, timing, foot paths and two-link leg solves. [combat.py](combat.py) keys five strikes on those armatures. The rebuild uses Blender’s bundled Python and the project’s Node dependencies.
 
 **Rebuilding replaces the Blender file and its exported tracks.** Save a copy of any hand edits first.
 
