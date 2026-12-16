@@ -1,5 +1,31 @@
 # The Hollow Sun playtest ledger
 
+## Paired playtests · 2026-12-15
+
+- [x] Added optional [side swaps](docs/station/side-swap-lobby.png) to private rooms. The same squads play both factions on the same opening. Every four pairs cover all four starts. Quick Play keeps its existing rules.
+- [x] Added a [two-round report](docs/station/side-swap.png) and JSON export. The example uses two complete AI rounds on Dock A and Med Lab. The Chromium test uses forced endings to check the swap, command tools, scoring, export and next lobby. Verified the report layout at 960×720, 1152×648, 1280×768 and 1440×900.
+- [x] Passed 160 automated tests and the hardware WebGL browser run. Tested ten socket clients including a reconnect after a side change, team visibility, team chat and stale orders. The load check delivered 15 updates per second to all ten clients for eight seconds and refused the eleventh.
+
+### What the AI games suggest
+
+The [first 36 games](docs/station/field-tactics.jsonl) and [72 more](docs/station/field-tactics-repeat.jsonl) cover each of nine opening strategy combinations three times on every layout. The station and bot code were held fixed at `6731207` for the repeats. Replay the additional seeds with `node test/balance.js 72 6264 matrix`. Vanguard won 68 of 108 games. Median length was 20:10. Bases fell in 105 games and three reached the time limit.
+
+| Starting bays | Vanguard wins | Vanguard led kills | Vanguard led rig time | Vanguard found enemy base | Brood found enemy base |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dock A vs Dock B | 17/27 | 21/27 | 13/27 | 02:56 (27) | 00:53 (27) |
+| Uplink vs Dock B | 24/27 | 22/27 | 18/27 | 03:14 (27) | 01:10 (24) |
+| Dock A vs Med Lab | 7/27 | 24/27 | 5/27 | 07:14 (20) | 00:58 (27) |
+| Uplink vs Med Lab | 20/27 | 26/27 | 17/27 | 12:29 (25) | 02:57 (27) |
+
+Times are medians among successful scouts. Counts in parentheses show how often each side found the enemy. At Dock A against Med Lab the Vanguard dealt base damage in 19 games, first doing so at a median 08:00. Brood did so in all 27 at a median 01:47. Vanguard won 8 of 9 at Uplink against Dock B in each batch. All three Vanguard opening plans struggled at Dock A against Med Lab. Even Entrench, with 26 wins in 36 games overall, won only 4 of 9 on that start.
+
+In a separate copy, moving Coolant and Biosphere 6.25 m toward the center line on seeds 6228–6263 changed Vanguard wins in table order from 5, 8, 3, 5 to 3, 5, 3, 8 out of nine each. The weakest start stayed at three wins. The live map and combat values are unchanged.
+
+### Next human test
+
+- [ ] Play all four pairs with AI fill off and ten people. Repeat with the squads starting on opposite factions. Prioritize control of Coolant at Uplink against Dock B and Biosphere at Dock A against Med Lab. Record whether a team wins fights but loses extractor time or leaves its base exposed.
+- [ ] Save the report after each pair. [Compare the exports](scripts/compare.js) with `node scripts/compare.js ~/Downloads/hollow-sun-round-*.json`. Check first damage, scouting and production separately for each round. Players may remember the return route even though map knowledge resets. A full roster counts connected seats and cannot verify that the same ten people stayed for both rounds.
+
 ## Combat motion and squad movement · 2026-12-15
 
 - [x] Rebuilt the [six Blender rigs](art/poses/README.md) on the current models and exported 16 actions. Reopening the saved scene produced the same animation file byte for byte. The [field manual clip](docs/station/brood-attacks.mp4) shows the five attacks in slow motion from two angles.
@@ -47,7 +73,7 @@ Reproduce the two samples on `4b424a9` with `node test/balance.js 16 1000` and `
 | Dock A | 6/9 | 4/9 |
 | Uplink | 7/9 | 4/9 |
 
-- [ ] **Balance.** Run more seeds per matchup. Entrench won 10 of 12 games in the 36-game sample. In the smaller sample Vanguard lost all four Dock A against Med Lab games. Compare discovery and first damage times against coordinated human scouting before adjusting attack values again.
+- [x] **Balance.** Ran two further batches of 36 games. See [paired playtests](#paired-playtests--2026-12-15) for the start breakdown and the remaining human checks.
 - [ ] **Human 5v5.** Test ten people across real connections, swap factions on every start pair and compare aim, ambushes, climbing hitboxes, requests, reconnection and time to first paid life.
 
 ## Spitter splash · 2026-12-15

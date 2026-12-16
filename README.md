@@ -109,6 +109,10 @@ node test/lighting.js
 
 The network check includes a synchronized launch with ten socket clients, simulated latency, jitter and a reconnect. The load check measures update delivery. The balance command plays each of the nine AI opening matchups on all four start pairs. Omit `matrix` to let teams roll their plans as in live play. The browser check starts a private loopback server, exercises field and command input in Chromium and checks all six animated bodies. Set `CAPTURE_DIR` to save its screenshots. Blender and the modeling environment are only needed to regenerate assets.
 
+To compare saved matches locally, run `node scripts/compare.js ~/Downloads/hollow-sun-round-*.json` from the project directory. Pass any number of exported files. The summary counts identical reports once, skips incomplete pairs and separates full human rosters from games with empty or AI seats. Round two has its own row because players can remember the opposing bay. The scout and base hit columns give median times among games that reached each milestone, with the number of those games in parentheses.
+
+To reproduce the [108-game AI comparison](PROGRESS.md#paired-playtests--2026-12-15), run `node scripts/compare.js docs/station/field-tactics.jsonl docs/station/field-tactics-repeat.jsonl`.
+
 For a hardware run on WSLg with the NVIDIA D3D12 driver, use the following from the project root.
 
 ```sh
