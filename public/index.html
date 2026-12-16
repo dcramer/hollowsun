@@ -52,6 +52,25 @@
       <input id="message" maxlength="128" autocomplete="off" placeholder="Team message…" hidden />
       <div id="board" hidden></div>
       <div id="result" hidden></div>
+      <section id="staging" aria-label="Private match lobby" hidden>
+        <article>
+          <div class="row">
+            <div>
+              <small>Kestrel Station &nbsp; // &nbsp; 5 vs 5</small>
+              <h2>Deployment</h2>
+            </div>
+            <button id="shareRoom" title="Copy invite link"></button>
+          </div>
+          <div id="manifest"></div>
+          <div class="row">
+            <div>
+              <strong id="readiness" aria-live="polite"></strong>
+              <p id="slots"></p>
+            </div>
+            <button id="readyUp"></button>
+          </div>
+        </article>
+      </section>
       <div id="touch" hidden></div>
     </section>
     <div id="overlay" hidden><article id="panel"></article></div>

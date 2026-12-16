@@ -8,6 +8,28 @@ import { brood, ability } from '../public/world.js'
 // Simulate just the bones carrying hit regions. Keep transforms out of
 // network snapshots and avoid decoding any render mesh on the server.
 const rigs = new WeakMap()
+// Six ticks at 30 Hz. Store the evaluated transforms, including the phase
+// of a climb or pounce, instead of reconstructing a new pose from position.
+export const maxRewind = 6
+export function rewindTicks(now, seen, rtt) {
+  if (!Number.isFinite(seen) || !Number.isFinite(rtt) || rtt < 0 || seen > now + 0.006 || now - seen > 0.35)
+    return 0
+  // One extra tick for the renderer's smoothing. The client can identify
+  // its snapshot, but the server's own ping limits how far back it may go.
+  return Math.max(0, Math.min(maxRewind, Math.round((now - seen) * 30) + 1, Math.round(rtt * 0.03) + 1))
+}
+export function rememberPose(p, d) {
+  if (p.safe || p.morph) {
+    d.history = undefined
+    return
+  }
+  d.history ??= []
+  const slot = Math.round(d.time * 30) % (maxRewind + 1)
+  const old = (d.history[slot] ??= { volumes: d.volumes.map((v) => ({ ...v, inverse: new Matrix4() })) })
+  old.time = d.time
+  old.crouch = p.crouch
+  for (let i = 0; i < d.volumes.length; i++) old.volumes[i].inverse.copy(d.volumes[i].inverse)
+}
 function rig(p, k) {
   const root = new Object3D(),
     parts = {}
@@ -75,9 +97,12 @@ const origin = new Vector3(),
   step = new Vector3()
 // Intersect the actual swept segment with each joint's ellipsoid. Transform
 // its direction without normalizing so the caller's time units survive.
-export function playerContact(p, time, x, y, z, dx, dy, dz, limit, pad = 0) {
+export function playerContact(p, time, x, y, z, dx, dy, dz, limit, pad = 0, rewind = 0) {
   let d = rigs.get(p)
-  if (
+  const atTick = Math.round(time * 30) - rewind
+  const old = rewind && d?.history?.[atTick % (maxRewind + 1)]
+  if (old && d.k === (p.t ? p.k : 5) && Math.round(old.time * 30) === atTick) d = old
+  else if (
     !d ||
     d.time !== time ||
     d.k !== (p.t ? p.k : 5) ||
@@ -98,7 +123,7 @@ export function playerContact(p, time, x, y, z, dx, dy, dz, limit, pad = 0) {
     )
     // Only the exterior of the faceplate can catch a splash.
     if (name === 'visor' && step.z <= 0.38 * step.length()) continue
-    const low = feet ? 1 - 0.4 * (p.crouch || 0) : 1
+    const low = feet ? 1 - 0.4 * (d.crouch ?? p.crouch ?? 0) : 1
     origin.set(x, y, z).applyMatrix4(inverse).sub(c)
     if (feet) origin.y += c.y * (1 - low)
     const w = radius[0] + pad,

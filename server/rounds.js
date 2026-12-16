@@ -62,6 +62,7 @@ export function launch(game, p, x, y, z) {
       left: kit.reach || 95,
       pellet: i,
       gear: p.gear,
+      rewind: p.input.rewind || 0,
     })
   }
 }
@@ -85,6 +86,7 @@ export function advanceRounds(game, dt) {
       Math.min(a.left, len),
       a.left,
       a.gear,
+      a.rewind,
     )
     if (end) continue
     a.left -= len

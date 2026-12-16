@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { extname, resolve } from 'node:path'
 import { WebSocketServer, WebSocket } from 'ws'
 import { Game } from './game.js'
+import { ReadyCheck } from './ready.js'
+import { rewindTicks } from './hitboxes.js'
 import { bileSeconds, clamp, teamSize, tech } from '../public/world.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -83,6 +85,7 @@ export function start(
     if (!seat) return
     const { room, p } = seat
     tickets.delete(ticket)
+    room.check?.change(p, false)
     room.game.remove(p)
     if (!room.game.players.some((q) => !q.bot)) rooms.delete(room.code)
   }
@@ -93,6 +96,7 @@ export function start(
       code,
       size: g?.size || channels[code],
       bots: g?.bots ?? true,
+      waiting: !!rooms.get(code)?.check,
       counts: g ? [g.count(0, true), g.count(1, true)] : [0, 0],
       time: g?.time || 0,
     }
@@ -127,7 +131,23 @@ export function start(
       actionAt = new Map(),
       received = Date.now()
     ws.missed = 0
-    ws.on('pong', () => (ws.missed = 0))
+    let probe,
+      sent = -Infinity,
+      rtt
+    function measure() {
+      const now = performance.now()
+      if (now - sent < 2000) return
+      sent = now
+      probe = randomUUID()
+      ws.ping(probe)
+    }
+    ws.on('pong', (data) => {
+      ws.missed = 0
+      if (!probe || data.toString() !== probe) return
+      const sample = Math.min(350, performance.now() - sent)
+      rtt = rtt === undefined ? sample : 0.7 * rtt + 0.3 * sample
+      probe = null
+    })
     ws.on('error', () => ws.terminate())
     ws.on('close', (status) => {
       if (!p || !tickets.has(ticket)) return
@@ -138,6 +158,7 @@ export function start(
       }
       p.input = {}
       p.detached = true
+      room.check?.change(p, false)
       const team = room.game.teams[p.t]
       if (team.commander === p.id) team.commander = 0
       const seat = tickets.get(ticket)
@@ -161,6 +182,7 @@ export function start(
       }
       if (!m || typeof m.type !== 'string') return
       if (m.type === 'ping') {
+        if (p) measure()
         send(ws, { type: 'pong', time: m.time })
         return
       }
@@ -176,7 +198,9 @@ export function start(
           if (!size && (!m.create || m.size !== teamSize)) return ws.close(4000, 'Room has closed')
           if (rooms.size >= 24) return ws.close(4000, 'Server at capacity')
           const game = new Simulation(size || m.size, !!size || m.bots !== false)
-          room = { code, game, clients: new Set() }
+          game.networked = true
+          const readyCheck = !size && m.readyCheck !== false
+          room = { code, game, clients: new Set(), readyCheck, check: readyCheck ? new ReadyCheck() : null }
           rooms.set(code, room)
         } else if (m.create) return ws.close(4000, 'Code already taken')
         const g = room.game,
@@ -202,11 +226,18 @@ export function start(
         ws.beats = new WeakMap()
         ws.gzip = m.gzip === true
         room.clients.add(ws)
+        room.check?.change(p, false)
         send(ws, { type: 'welcome', id: p.id, team: p.t, ticket, ...info(code) })
+        measure()
         if (!seat && m.command) g.command(p, { type: 'command' })
         return
       }
       const g = room.game
+      if (m.round !== undefined && m.round !== g.round) return
+      if (room.check && m.type !== 'chat') {
+        if (m.type === 'ready' && m.round === g.round) room.check.change(p, m.ready)
+        return
+      }
       if (m.type === 'input') {
         if (g.teams[p.t].commander === p.id || !p.hp) return
         p.yaw = num(m.yaw, -10000, 10000)
@@ -214,6 +245,7 @@ export function start(
         p.seq = num(m.seq, 0, 1e9)
         p.vision = !!m.vision
         p.input = {
+          rewind: rewindTicks(g.time, m.seen, rtt),
           f: num(m.f, -1, 1),
           r: num(m.r, -1, 1),
           jump: !!(m.jump || p.input.jump),
@@ -237,7 +269,7 @@ export function start(
           for (const client of room.clients)
             if (client.team === p.t) send(client, { type: 'chat', name: p.name, text })
         }
-      } else if (['kit', 'buy', 'command', 'act', 'fortify'].includes(m.type)) {
+      } else if (['kit', 'buy', 'command', 'act', 'fortify', 'help', 'ack'].includes(m.type)) {
         // Rapidly leaving command after a placement must not drop the key.
         if (m.type !== 'command' && now - (actionAt.get(m.type) || 0) < 75) return
         actionAt.set(m.type, now)
@@ -264,13 +296,27 @@ export function start(
     while (elapsed >= dt) {
       elapsed -= dt
       step++
-      for (const { game, clients } of rooms.values()) {
+      for (const room of rooms.values()) {
+        const { game, clients } = room
         for (const p of game.players)
           if (!p.bot && !p.detached && game.teams[p.t].commander !== p.id && game.time - p.lastInput > 0.4)
             p.input = {}
-        game.tick(dt)
+        let lobby
+        if (room.check) {
+          lobby = room.check.step(game)
+          if (!lobby) room.check = null
+        }
+        if (!lobby) {
+          const round = game.round
+          game.tick(dt)
+          if (room.readyCheck && game.round !== round) {
+            room.check = new ReadyCheck()
+            lobby = room.check.step(game)
+          }
+        }
         if (step % 2 === 0) {
           const frame = game.snapshot()
+          if (lobby) frame.lobby = lobby
           // Allies share one packet. Enemy positions do not cross blind partitions.
           const views = [],
             states = [],

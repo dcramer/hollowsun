@@ -23,7 +23,9 @@ npm ci
 npm start
 ```
 
-The server prepares navigation for all four start pairs before accepting connections. Once it prints the listening address, open [localhost on port 3000](http://localhost:3000). **Quick Play** joins the public match. Choose **Match Browser** to create a private match and decide whether to fill spare places with bots. Press **Esc → Invite link** in the match. Other machines need an address they can reach. Open the host machine's LAN address before copying the invite for a LAN game.
+The server prepares navigation for all four start pairs before accepting connections. Once it prints the listening address, open [localhost on port 3000](http://localhost:3000). **Quick Play** joins the public match immediately.
+
+Choose **Match Browser** to create a private 5v5. Use **Invite** in the [ready room](docs/station/ready-room.png) or **Esc → Invite link** in play. For a LAN game, open the host machine's LAN address before copying the link. Leave AI fill on to play with fewer than ten people. Turn it off to reserve all ten spots for people. Once both sides are full and every human is ready, a shared three-second countdown starts. Cancel ready or disconnect to stop the countdown. For immediate practice, turn off the ready check when creating the room.
 
 The Node process serves the browser client, the live room list at `/rooms` and the game socket at `/play`. It defaults to `0.0.0.0` and port `3000`. Set `HOST` and `PORT` to override either. For an internet host, use HTTPS with a reverse proxy that forwards WebSocket upgrades on `/play` to the same process. Rooms are held in memory. A private room code works as an invitation and anyone with the link can join a vacant slot.
 
@@ -45,6 +47,7 @@ The Node process serves the browser client, the live room list at `/rooms` and t
 | E                     | Equip at an Armory, hold to build or repair, hold on infested ground to purge                      |
 | B, L                  | Buy a specialization, inspect Armory equipment or evolve as Brood                                  |
 | C, Tab                | Hold to check scouted territory and resources, hold to see the scoreboard                          |
+| H, Y                  | Ask for help at your location, acknowledge the most recent open request from a teammate            |
 | Enter, Esc            | Team chat, menu                                                                                    |
 | G, T                  | Enter or leave command, inspect research                                                           |
 
@@ -52,7 +55,7 @@ Read the large number on the [Vanguard cuff](docs/station/cuff.png) for rounds l
 
 There is no field crosshair. Against a fresh Skitter, four Vesper body hits take 0.60 seconds from the first hit to the last. Three head hits take 0.40 seconds. A single miss costs 0.20 seconds. At close range a Skitter needs three strikes in the open or two with a successful ambush.
 
-[Watch a Spitter hit the visor](docs/station/visor.mp4). A direct hit on the glass briefly smears part of the marine's view. The film slides off on its own. [See which parts of each body take extra damage](DESIGN.md#weak-points).
+[Watch a Spitter hit the visor](docs/station/visor.mp4). A direct hit on the glass obscures most of the marine's view. The upper edge clears first as the film slides off over 2.2 seconds. A Spitter needs five body hits or four helmet hits against a fresh marine. Stay behind your melee teammates and use Nursing mist to keep the group alive. [See which parts of each body take extra damage](DESIGN.md#weak-points).
 
 Listen for splashes near [Coolant](docs/station/coolant.png). Gates muffle sound until the passages open. Under **Settings**, adjust **Your footsteps** to change your own steps, landings and splashes independently of allies and enemies. The **Music** slider controls the score.
 
@@ -91,7 +94,7 @@ npm run check
 npm test
 npm run network
 npm run load
-node test/balance.js 24
+node test/balance.js 36 5040 matrix
 npx playwright install chromium
 npm run browser
 npm run materials
@@ -100,7 +103,7 @@ node test/colony.js
 node test/lighting.js
 ```
 
-The network and load checks run an isolated integration game and ten concurrent socket clients. The balance script plays 24 seeded bot matches. The browser check starts a private loopback server, exercises field and command input in Chromium and checks all six animated bodies. Set `CAPTURE_DIR` to save its screenshots. Blender and the modeling environment are only needed to regenerate assets.
+The network check includes a synchronized launch with ten socket clients, simulated latency, jitter and a reconnect. The load check measures update delivery. The balance command plays each of the nine AI opening matchups on all four start pairs. Omit `matrix` to let teams roll their plans as in live play. The browser check starts a private loopback server, exercises field and command input in Chromium and checks all six animated bodies. Set `CAPTURE_DIR` to save its screenshots. Blender and the modeling environment are only needed to regenerate assets.
 
 For a hardware run on WSLg with the NVIDIA D3D12 driver, use the following from the project root.
 

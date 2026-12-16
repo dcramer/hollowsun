@@ -80,6 +80,8 @@ async function run(size, code) {
         c.send(
           JSON.stringify({
             type: 'input',
+            round: c.state?.round,
+            seen: c.state?.time,
             seq,
             yaw: ((i % 2 ? -1 : 1) * Math.PI) / 2 + Math.sin(seq / 31 + i) * 0.26,
             pitch: 0,

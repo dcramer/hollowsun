@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { gunzipSync } from 'node:zlib'
 import WebSocket from 'ws'
 import { Game } from '../server/game.js'
+import { delayedMatch } from './latency.js'
 import { start } from '../server/index.js'
 import { arena, setPassages, tech, seams, siegeTime } from '../public/world.js'
 let game
@@ -43,6 +44,7 @@ async function client(name, create = false, ticket, team = 0) {
     gzip: create,
     size: 5,
     bots: false,
+    readyCheck: false,
     command: create,
     create,
   })
@@ -136,6 +138,13 @@ try {
   assert(!a.frames.some((m) => m.visor) && !hatchling.frames.some((m) => m.visor))
   await waitFor(() => !b.frames.at(-1).visor)
   console.log('Passed private Spitter impact and expiry over sockets')
+  b.send({ type: 'help', round: 1 })
+  await waitFor(() => both((m) => m.calls.some((call) => call.from === b.id)))
+  const call = a.frames.at(-1).calls[0]
+  a.send({ type: 'ack', round: 1, from: call.from, until: call.until })
+  await waitFor(() => both((m) => m.calls[0]?.by === a.id))
+  assert(!hatchling.frames.some((m) => m.calls.length || m.events.some(([kind]) => kind === 'radio')))
+  console.log('Passed private support request and commander acknowledgement')
   game.time = siegeTime
   await waitFor(() => both((m) => m.time >= siegeTime))
   game.cores[1].hp = 0
@@ -145,6 +154,7 @@ try {
   console.log(
     'Passed research spend, gate phases, delivery, late join, reconnection, leave, victory and reset over compressed and plain WebSockets',
   )
+  await delayedMatch('ws://127.0.0.1:' + server.address().port + '/play', () => game)
 } finally {
   for (const client of clients) client.terminate()
   server.close()

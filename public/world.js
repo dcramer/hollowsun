@@ -106,10 +106,10 @@ export const brood = [
     gear: 'Bile sacs',
     skill: 'Nursing mist',
     desc: 'Spit bile onto marine visors. Heal allies and mend growths within 7 m. Hold E to build faster.',
-    hp: 126,
+    hp: 100,
     speed: 8.6,
     mag: 8,
-    damage: 34,
+    damage: 25,
     delay: 9 / 30,
     reload: 1.6,
     cd: 11,
@@ -958,20 +958,53 @@ export function move(map, p, dt, first = true) {
     }
     if (!slid) break
   }
-  // A leap meets the target instead of tunnelling through it. Smooth
-  // movement resumes under player control immediately after contact.
-  if (p.t && p.dash > 0) {
-    for (const q of map.contacts) {
-      if (!q.hp || q.t === p.t || q.y > p.y + hitHeight(map, p) || p.y > q.y + hitHeight(map, q)) continue
-      const x = p.x - q.x,
-        z = p.z - q.z,
-        limit = radius + clearance(q)
-      if (x * x + z * z >= limit * limit || x * p.dx + z * p.dz >= 0) continue
+  // Each substep is at most 17.7 cm. Slide along a living opponent without
+  // pushing them or letting a teammate block a doorway. The client uses the
+  // same contact rule while predicting and replaying its own movement.
+  for (const q of map.contacts) {
+    if (!q.hp || q.t === p.t) continue
+    const x = startX - q.x,
+      z = startZ - q.z
+    if (Math.abs(x) > 2.4 || Math.abs(z) > 2.4) continue
+    const limit = radius + clearance(q)
+    const sx = p.x - startX,
+      sz = p.z - startZ
+    const closing = -(sx * x + sz * z)
+    if (closing <= 0 || (x + sx) ** 2 + (z + sz) ** 2 >= limit ** 2) continue
+    if (q.y >= p.y + hitHeight(map, p) || p.y >= q.y + hitHeight(map, q)) continue
+    const separation = Math.hypot(x, z)
+    const nx = x / separation,
+      nz = z / separation
+    // Already overlapping on landing? Allow the player to move away.
+    const stop = closing / separation - Math.max(0, separation - limit)
+    const px = p.x + nx * stop,
+      pz = p.z + nz * stop
+    if (
+      p.dash ||
+      Math.abs(px) > map.w - radius ||
+      Math.abs(pz) > map.d - radius ||
+      solids.some((b) => b.h > prevY + 0.001 && inBox(b, px, pz, radius - 0.0001)) ||
+      map.contacts.some(
+        (b) =>
+          b !== q &&
+          b.hp &&
+          b.t !== p.t &&
+          b.y < p.y + hitHeight(map, p) &&
+          p.y < b.y + hitHeight(map, b) &&
+          (px - b.x) ** 2 + (pz - b.z) ** 2 <
+            Math.min((radius + clearance(b)) ** 2, (startX - b.x) ** 2 + (startZ - b.z) ** 2) - 1e-8,
+      )
+    ) {
       p.x = startX
       p.z = startZ
       p.dash = p.vx = p.vz = 0
       break
     }
+    p.x = px
+    p.z = pz
+    const impulse = Math.min(0, p.vx * nx + p.vz * nz)
+    p.vx -= nx * impulse
+    p.vz -= nz * impulse
   }
   if (inDuct(map, p)) {
     // The ledge carries the feet. Keep the jump/pounce impulse out of the roof.

@@ -19,7 +19,18 @@ import {
   teams,
 } from './world.js'
 import { $, icon, esc } from './icons.js'
-import { prefs, toast, loadout, pause, shop, updateShop, lab, updateLab, updateLoadout } from './main.js'
+import {
+  prefs,
+  toast,
+  loadout,
+  pause,
+  shop,
+  updateShop,
+  lab,
+  updateLab,
+  updateLoadout,
+  copyInvite,
+} from './main.js'
 import { sound, atmosphere } from './audio.js'
 import { footfall } from './acoustics.js'
 
@@ -246,6 +257,7 @@ export class Battle {
     if (this.ws.readyState === 1) this.ws.send(JSON.stringify(data))
   }
   destroy() {
+    $('#staging').hidden = true
     this.stop.abort()
     this.acoustics.stop()
     cancelAnimationFrame(this.frame)
@@ -269,7 +281,7 @@ export class Battle {
     return !$('#message').hidden
   }
   get free() {
-    return !this.typing && !this.paused && !this.state?.end
+    return !this.typing && !this.paused && !this.state?.end && !this.state?.lobby
   }
   clear() {
     if (this.view) this.view.placing = false
@@ -413,6 +425,11 @@ export class Battle {
   bind() {
     const on = (el, event, fn) => el.addEventListener(event, fn, { signal: this.stop.signal })
     const canvas = this.canvas
+    on($('#shareRoom'), 'click', copyInvite)
+    on($('#readyUp'), 'click', () => {
+      const { lobby, round } = this.state
+      if (lobby) this.send({ type: 'ready', round, ready: !lobby.ready.includes(this.p.id) })
+    })
     on(window, 'blur', () => this.clear())
     on(document, 'pointerlockchange', () => {
       if (this.locked && (!this.free || this.comm)) document.exitPointerLock?.()
@@ -451,6 +468,7 @@ export class Battle {
       if (e.ctrlKey) e.preventDefault()
       if (e.code === 'Tab' || e.code === 'Space') e.preventDefault()
       if (e.repeat || !this.p) return
+      if (this.state?.lobby) return
       this.keys.add(e.code)
       if (e.code === 'Tab') $('#board').hidden = false
       if (!this.free) return
@@ -460,7 +478,14 @@ export class Battle {
         $('#message').hidden = false
         $('#message').focus()
       } else if (e.code === 'KeyG') this.switchMode()
-      else if (e.code === 'KeyF' && !this.comm) this.toggleLight()
+      else if (e.code === 'KeyH' && !this.comm) this.send({ type: 'help', round: this.state.round })
+      else if (e.code === 'KeyY') {
+        const call = this.state.calls
+          .filter((q) => q.from !== this.p.id && !q.by)
+          .sort((a, b) => b.until - a.until)[0]
+        if (call) this.send({ type: 'ack', round: this.state.round, from: call.from, until: call.until })
+        else toast('No open requests')
+      } else if (e.code === 'KeyF' && !this.comm) this.toggleLight()
       else if (e.code === 'KeyV' && !this.comm && this.p.hp && !this.p.morph) {
         this.view.placing = !this.view.placing
         this.input.fire = this.input.aim = false
@@ -595,10 +620,18 @@ export class Battle {
     }
   }
   transmit() {
-    if (!this.p || this.comm || this.state.end) return
+    if (!this.p || this.comm || this.state.end || this.state.lobby) return
     if (this.input.jump && !this.jumpSeen) this.motion.jump = this.seq + 1
     this.jumpSeen = false
-    this.send({ type: 'input', seq: ++this.seq, yaw: this.p.yaw, pitch: this.p.pitch, ...this.sample() })
+    this.send({
+      type: 'input',
+      round: this.state.round,
+      seen: this.state.time,
+      seq: ++this.seq,
+      yaw: this.p.yaw,
+      pitch: this.p.pitch,
+      ...this.sample(),
+    })
     this.input.skill = this.input.reload = this.input.jump = false
   }
   update(m) {
@@ -623,7 +656,7 @@ export class Battle {
       this.squads = this.squads.map((ids) => ids.filter((id) => allies.has(id)))
     }
     this.acoustics.listen(p, m, comm)
-    const fresh = this.resumed || !old || m.round !== this.state.round
+    const fresh = this.resumed || !old || m.round !== this.state.round || !!m.lobby !== !!this.state.lobby
     this.resumed = false
     if (fresh || comm !== this.comm || !p.hp || !old.hp || old.k !== p.k || !!p.morph !== !!old.morph) {
       this.motion = new Prediction()
@@ -680,6 +713,8 @@ export class Battle {
     this.p = p
     m.received = clock()
     this.state = m
+    $('#staging').hidden = !m.lobby
+    if (m.lobby) this.lobby(m)
     this.hud.update()
     if (this.paused) {
       updateShop()
@@ -784,6 +819,10 @@ export class Battle {
         this.notice = teams[a] + ' linked ' + b
         this.noticeAt = clock()
         sound.ping()
+      } else if (event === 'radio' && a === p.t) {
+        const reply = d && d !== p.id
+        this.chat({ name: b, text: c + (reply ? '   ·   Y to acknowledge' : '') })
+        if (reply) sound.ping()
       } else if (event === 'order' && a === p.t) {
         if (comm || p.order) {
           sound.ping()
@@ -838,6 +877,51 @@ export class Battle {
       } else if (event === 'command' && a === p.t) toast(c ? 'AI directing team' : b + ' took command', 1450)
     }
   }
+  lobby({ lobby, players, teams: status }) {
+    const roster = teams
+      .map((team, t) => {
+        const group = players.filter((q) => q.t === t)
+        const rows = Array.from({ length: this.info.size }, (_, i) => {
+          const q = group[i]
+          if (!q) return '<li class="vacant">Open seat</li>'
+          const active = lobby.ready.includes(q.id)
+          const state = q.bot
+            ? 'AI'
+            : lobby.reconnecting.includes(q.id)
+              ? 'Rejoining'
+              : active
+                ? 'Ready'
+                : 'Waiting'
+          const name =
+            (q.id === this.p.id ? 'You · ' : '') + esc(q.name) + (status[t].commander === q.id ? ' ◆' : '')
+          return (
+            '<li><span>' +
+            name +
+            '</span><small class="' +
+            (active ? 'set' : '') +
+            '">' +
+            state +
+            '</small></li>'
+          )
+        })
+        return '<section><h3>' + team + '</h3><ol>' + rows.join('') + '</ol></section>'
+      })
+      .join('')
+    if (this.roster === roster && this.countdown === lobby.countdown) return
+    this.roster = roster
+    this.countdown = lobby.countdown
+    $('#manifest').innerHTML = roster
+    $('#shareRoom').textContent = this.info.code + '  /  Invite'
+    const active = lobby.ready.includes(this.p.id)
+    $('#readyUp').textContent = active ? 'Cancel ready' : 'Ready up'
+    $('#readyUp').setAttribute('aria-pressed', String(active))
+    const count = players.filter((q) => !q.bot).length
+    $('#readiness').textContent = lobby.countdown
+      ? 'Deployment in ' + lobby.countdown
+      : lobby.ready.length + ' / ' + (this.info.bots ? count : 10) + ' ready'
+    $('#slots').textContent =
+      (this.info.bots ? 'AI fills open seats' : 'All ten seats required') + ' · Esc for menu'
+  }
   draw() {
     const now = clock(),
       dt = Math.min(0.09, now - this.last)
@@ -847,7 +931,7 @@ export class Battle {
       this.frame = requestAnimationFrame(() => this.draw())
       return
     }
-    if (!this.comm && p.hp && !this.state.end) {
+    if (!this.comm && p.hp && !this.state.end && !this.state.lobby) {
       const input = this.sample()
       if (this.free) {
         p.yaw += (+this.keys.has('ArrowRight') - this.keys.has('ArrowLeft')) * dt * 2.6

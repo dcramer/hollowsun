@@ -210,6 +210,7 @@ function manual() {
     ['Ability · Repair or build · Gear', 'Q · E · B'],
     ['Command · Research', 'G · T'],
     ['Armory or evolve · Map · Score', 'L · C · TAB'],
+    ['Request help · Acknowledge', 'H · Y'],
     ['Team chat · Menu', 'ENTER · ESC'],
   ]
   modal(
@@ -288,11 +289,20 @@ async function browse() {
 function create() {
   modal(
     'Private match',
-    '<p>5 vs 5 &nbsp; / &nbsp; Kestrel Station</p><label class="option">Fill empty slots with AI<input type="checkbox" id="bots" checked></label><p>Share the room code or invite link from the in-game menu. The room closes when the last player leaves.</p><div class="actions row">' +
+    '<p>5 vs 5 &nbsp; / &nbsp; Kestrel Station</p><label class="option">Fill empty slots with AI<input type="checkbox" id="bots" checked></label><label class="option">Ready check before each round<input type="checkbox" id="readyCheck" checked></label><p id="startRule"></p><div class="actions row">' +
       button('continue', 'Continue', true) +
       '</div>',
     browse,
   )
+  const rule = () => {
+    $('#startRule').textContent = !$('#readyCheck').checked
+      ? 'Start immediately. Players can join the match in progress.'
+      : $('#bots').checked
+        ? 'Invite friends before you ready up. AI fills open seats when everyone is ready.'
+        : 'Wait for five players on each side. The countdown starts when all ten are ready.'
+  }
+  $('#bots').onchange = $('#readyCheck').onchange = rule
+  rule()
   $('#continue').onclick = () =>
     deploy({
       create: true,
@@ -302,6 +312,7 @@ function create() {
       ).join(''),
       size: teamSize,
       bots: $('#bots').checked,
+      readyCheck: $('#readyCheck').checked,
       counts: [0, 0],
     })
 }
@@ -567,7 +578,7 @@ function deploy(r) {
       '<small>Free deployment · ' +
       startingLumen +
       ' personal lumen</small>' +
-      button('join', 'Deploy', true) +
+      button('join', r.readyCheck || r.waiting ? 'Join lobby' : 'Deploy', true) +
       '</div>',
     browse,
     true,
@@ -668,9 +679,17 @@ export function updateShop() {
     b.nextElementSibling.textContent = p.gear === key ? 'Equipped' : err
   }
 }
+export async function copyInvite() {
+  const link = location.origin + '/?room=' + game.info.code
+  try {
+    await navigator.clipboard.writeText(link)
+    toast('Invite link copied')
+  } catch {
+    window.prompt('Invite link', link)
+  }
+}
 export function pause() {
   const code = game.info.code
-  const link = location.origin + '/?room=' + code
   modal(
     'In match',
     '<small>' +
@@ -693,19 +712,13 @@ export function pause() {
       '</div>',
     resume,
   )
-  $('#invite').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(link)
-      toast('Invite link copied')
-    } catch {
-      window.prompt('Invite link', link)
-    }
-  }
+  $('#invite').onclick = copyInvite
   $('#exit').onclick = () => leave()
   $('#options').onclick = settings
   $('#manual').onclick = manual
   $('#techs').onclick = lab
-  $('#shop').disabled = $('#outfit').disabled = !game.p.hp || !!game.p.morph
+  $('#shop').disabled = $('#outfit').disabled = !game.p.hp || !!game.p.morph || !!game.state.lobby
+  $('#techs').disabled = !!game.state.lobby
   $('#shop').onclick = shop
   $('#outfit').onclick = loadout
   $('#resume').onclick = resume

@@ -27,8 +27,10 @@ export class Survey {
       for (const candidate of homes[enemy.t]) {
         if (
           !this.checked.has(candidate.name) &&
-          allies.some((q) => dist(q, candidate) < 10) &&
-          this.sees(allies, { ...candidate, kind: 'core', h: enemy.h })
+          this.sees(
+            allies.filter((q) => dist(q, candidate) < 22),
+            { ...candidate, kind: 'core', h: enemy.h },
+          )
         )
           this.checked.add(candidate.name)
       }
@@ -148,7 +150,7 @@ export class Survey {
     const events = frame.events.filter(([type, a, b, c]) => {
       if (['skill', 'spit', 'report', 'crowded', 'shot', 'slash', 'splat', 'buy'].includes(type))
         return contacts.has(a)
-      if (['tech', 'research', 'order', 'alert', 'rig', 'lost', 'cap', 'outage'].includes(type))
+      if (['tech', 'research', 'order', 'alert', 'rig', 'lost', 'cap', 'outage', 'radio'].includes(type))
         return a === t
       if (type === 'burst') return a === t || memory[cell(map, { x: b, z: c })] === 2
       return true
@@ -158,6 +160,7 @@ export class Survey {
     const spores = t ? frame.spores : frame.spores.filter(([, , x, , z]) => inView({ x, z }))
     return {
       ...frame,
+      calls: game.players.filter((q) => q.t === t && q.call && alive(q)).map((q) => q.call),
       players,
       buildings,
       points,

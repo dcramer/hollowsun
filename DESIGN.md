@@ -26,6 +26,10 @@ Unknown Worlds [excluded Crossroads from Summit’s starting rooms](https://unkn
 
 The round starts with five seats on each side. A player can take command with **G**. Their body remains in the fight on autopilot. An empty command seat delegates construction and research to an AI director. The same rules govern human and bot movement, abilities, ammunition and damage.
 
+Private rooms default to a ready check. Time, income, movement, construction and combat wait until all ten seats are filled and every human confirms. Bots fill open seats if the host enables them. A new arrival, cancellation or disconnect interrupts the three-second countdown. After a match the same rule applies to the next round. Quick Play and private sessions with the check disabled start immediately.
+
+Press **H** to mark your position for ten seconds. The call asks for extraction inside a captured, empty ring. Elsewhere it prioritizes healing below half health, empty reserves, help with nearby construction or repairs, then backup. **Y** answers the latest outstanding teammate call from the field or command view. The team sees the reply. After 2.5 seconds without an answer a nearby available bot can respond. Orders, carriers and base defense take priority.
+
 Kestrel Station occupies a 190 m × 141.25 m footprint. Angled hull sections, four shafts and doglegs break long sight lines. The northern Skyway rises 2.85 m and the cargo bridge rises 3.6 m. Both crests stop fire. Crossing a crest exposes a player's head before their feet.
 
 The interior has 30 doorways. With the four progression gates closed, [a clearance test](test/approaches.test.js) blocks each remaining doorway in turn and checks that both homes and all five wells stay connected at a 1.1 m radius.
@@ -168,7 +172,11 @@ The server checks each moving projectile against the nearest exposed part of the
 
 Melee, automated defenses, area damage and hits on a cocoon keep their own damage rules. Head and visor bonuses never stack.
 
-Only a direct Spitter hit on the outside of the faceplate leaves [bile on the glass](docs/station/visor.mp4). The point of contact determines where the splash lands. Droplets bend the view, stretch into streaks and clear in 2.2 seconds. Another hit still hurts, but cannot refresh the film until 0.8 seconds after it clears. The victim alone receives the timed effect. There is no aim, speed or input penalty.
+Enemies block movement where their bodies overlap in height. Strafe around them to slide past. Allies can pass each other in a doorway. Talons, mandibles and horns sweep three directions from the attacker's view. Height, pitch, reach, cover and the target's animated body all determine contact. A Skitter above a marine has to look down to bite.
+
+The server keeps six ticks of prior joint poses for network play. It checks the last snapshot seen by the attacker against its own round-trip measurement and limits compensation to 200 ms. Obstacles use current geometry. Spawn protection, a new life or a form change invalidate past poses. Spore compensation fades over the first third of a second so long-range shots can be dodged.
+
+Only a direct Spitter hit on the outside of the faceplate leaves [bile on the glass](docs/station/visor.mp4). The impact spreads a thick sheet across most of the visor, centred on the contact point. Gaps at the edges let the marine keep their bearings. The sheet slides down in streaks and clears in 2.2 seconds. Another hit still hurts, but cannot refresh the film until 0.8 seconds after it clears. The victim alone receives the timed effect. There is no aim, speed or input penalty.
 
 ## Brood
 
@@ -180,13 +188,15 @@ Body choice fixes the attack, movement profile and **Q** ability together. **F**
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Skitter | Free | Open | 1.5s | 0.66 m | 105 | Talons | 44 | 11 ticks | 1.87 m | Pounce · 4s |
 | Ravager | 30 | Carapace | 4s | 1.60 m | 215 | Mandibles | 67 | 17 ticks | 2.55 m | Bound · 4.5s |
-| Spitter | 12 | Open | 2.5s | 1.63 m | 126 | Bile sacs | 34 | 9 ticks | 23 m | Nursing mist · 11s |
+| Spitter | 12 | Open | 2.5s | 1.63 m | 100 | Bile sacs | 25 | 9 ticks | 23 m | Nursing mist · 11s |
 | Luna | 26 | Moon silk | 4.5s | 1.96 m | 111 | Moth swarm | 26 | 7 ticks | 29 m | Take flight · 13s |
 | Behemoth | 48 | Giant strain | 7s | 3.54 m | 403 | Ivory horns | 89 | 21 ticks | 3.33 m | Earthbreak · 14s |
 
 <!-- end brood -->
 
 The wing train trails below a flying Luna and folds on landing. Hits register on the central body. A projecting horn, wispy train or extended talon does not enlarge the body to the full silhouette.
+
+A Spitter has 100 HP and deals 25 damage, or 31.25 to the helmet or visor. Against an unmodified 125 HP marine that takes five body hits in 1.20 seconds or four critical hits in 0.90 seconds, timed from first to last impact. A Skitter wins the close-range race with three 44-damage strikes in 0.73 seconds, even without a pounce.
 
 | Job | Execution | Counterplay |
 |---|---|---|
@@ -336,7 +346,22 @@ Drag-select allies and right-click to order movement for 28 seconds. No selectio
 
 Each working rig contributes one pressure per second to a shared total. At 840 and 1,900 the station opens paired shortcuts and drops a fragment at Coolant, then Biosphere. With four continuously active rigs these thresholds take 3m 30s and 7m 55s from the start of production. A carrier moves 20% slower, is visible to both sides and drops the fragment on death. Take it within 7 m of home before the 83-second window expires to earn 70 team lumen, five per player and up to 16 seconds off an active research timer.
 
-Each core or hive starts at 2,575 HP. Before minute 21, the shield passes 10% of incoming damage, or 78% once the attacker has researched breach. Player attacks from beyond 13 m receive an additional 0.24 multiplier during this period. Minute 21 removes both protections. Destroy a base or lead on remaining base HP at minute 24. Ties go to cumulative rig-seconds, then a draw. A new round starts 15 seconds later.
+Each core or hive starts at 2,575 HP. Before minute 21, the shield passes 10% of incoming damage. Skitter talons pass only 5% against the shield, so early raiders get more value from destroying extraction. Breach research raises both rates to 78%. Player attacks from beyond 13 m receive an additional 0.24 multiplier during this period. Minute 21 removes both protections. Destroy a base or lead on remaining base HP at minute 24. Ties go to cumulative rig-seconds, then a draw. The match resets 15 seconds later.
+
+## AI openings
+
+Each side independently picks a [plan](server/strategy.js) on round reset. Every plan sends a pair to its first crossing, reserves a defender for the home well and sends a scout along another route. Scouts approach the last doorway quietly and Skitters can crouch in darkness to prepare a pounce. Once the team has income and 75 seconds have passed, the scout can bypass a contested ring to search for the enemy base. The first two raiders search different bays and share sightings.
+
+| Side | Plan | First crossing | Early research priorities |
+| --- | --- | --- | --- |
+| Vanguard | Escort | Coolant | Plating, Overcharge, Recon optics |
+| Vanguard | Crossfire | Fusion | Overcharge, Plating, Recon optics |
+| Vanguard | Entrench | Coolant | Plating, Foundry, Overcharge, Field medicine |
+| Brood | Hunt | Biosphere | Frenzy, Moon silk, Carapace |
+| Brood | Stampede | Fusion | Carapace, Frenzy, Spore farm, Giant strain |
+| Brood | Overgrow | Biosphere | Frenzy, Spore farm, Carapace |
+
+Every six seconds the director checks for exposed enemies and working sentries around the wells. The pair can switch routes after 24 seconds, prioritizing threatened production and avoiding approaches with too many defenders. Heavy opposition on two fronts brings heavy research forward. Available support units heal nearby allies. Spitters and Vigil users keep their distance while close-range teammates advance. A base alarm recalls one autonomous teammate, or two below half integrity. A human commander controls spending and explicit orders override autonomous patrols.
 
 ## Squad playbooks
 
@@ -350,16 +375,7 @@ Each core or hive starts at 2,575 HP. Before minute 21, the shield passes 10% of
 
 ## Playtest questions
 
-[Four seeded bot matches](docs/station/openings.jsonl) covered all four opening pairs. The first rig came online at 16 seconds in every game. Both sets of gates opened and a base fell in each match. Run `node test/balance.js 4 4100` to repeat this sample. One game per layout only checks that the match can progress.
-
-| Vanguard | Brood | First attack or armor research | Vent entries | Finish | Winner |
-| --- | --- | --- | --- | --- | --- |
-| Dock A | Dock B | 3:51 | 29 | 19:10 | Brood |
-| Uplink | Dock B | 2:32 | 42 | 20:38 | Brood |
-| Dock A | Med Lab | 2:51 | 28 | 19:24 | Vanguard |
-| Uplink | Med Lab | 2:26 | 87 | 19:40 | Vanguard |
-
-The winner tracked the Brood bay and the Uplink / Med Lab pairing saw 87 vent entries. Each pairing had a different seed, so the sample cannot isolate an effect of the bay. Repeat each opening with coordinated teams switching sides. Compare the number of contested vents and successful flanks. A vent entry counts when a player reaches the sill, including a return trip through the same vent.
+[52 seeded matches](docs/station/strategy-rounds.jsonl) reached both gate phases. The original 16 seeds split evenly. In a further 36 games covering every pair of AI plans on every layout, Vanguard won 21. They won seven of nine Uplink against Dock B games and four of nine Dock A against Med Lab games. The [playtest ledger](PROGRESS.md#bot-results) tracks the remaining matchup questions. Switch sides with the same players and compare successful flanks, contested vents and time to discover each base. A vent entry counts when a player reaches the sill, including a return trip through the same vent.
 
 1. Does the opening allow a scout to see an enemy rotation and act on it before the first paid unit arrives? Record time to first earned purchase and the number of players who saved their initial four.
 2. After a lost fight, can a team reestablish extraction with free bodies? Track time to the next working rig and whether a second loss locks out upgrades for the rest of the round.

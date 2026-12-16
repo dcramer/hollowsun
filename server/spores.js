@@ -39,6 +39,8 @@ export function spit(game, p, dx, dy, dz) {
     left: (thorn ? 18 : role(p).reach) / speed,
     damage: thorn ? 10 : role(p).damage * (game.teams[1].power ? 1.2 : 1),
     gear: p.gear,
+    rewind: p.input?.rewind || 0,
+    age: 0,
   })
   game.events.push(['spit', p.id, k])
 }
@@ -63,7 +65,10 @@ export function advanceSpores(game, dt) {
     for (const q of targets) {
       if (!alive(q) || q.safe > 0) continue
       if (!q.kind) {
-        const contact = playerContact(q, game.time, s.x, s.y, s.z, dx, dy, dz, at, s.radius)
+        // A slow, visible spore has to remain dodgeable. Ease from the
+        // shooter's view to live contacts over the first third of a second.
+        const rewind = Math.round((s.rewind || 0) * Math.max(0, 1 - s.age * 3))
+        const contact = playerContact(q, game.time, s.x, s.y, s.z, dx, dy, dz, at, s.radius, rewind)
         if (contact) {
           region = contact
           at = contact.at
@@ -80,6 +85,7 @@ export function advanceSpores(game, dt) {
       }
     }
     const u = Math.max(0, Math.min(1, at))
+    s.age += t
     s.x += dx * u
     s.y += dy * u
     s.z += dz * u

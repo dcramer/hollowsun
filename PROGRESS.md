@@ -1,5 +1,51 @@
 # The Hollow Sun playtest ledger
 
+## Combat, squad AI and private matches · 2026-12-15
+
+- [x] Vanguard and Brood each roll one of [three squad plans](DESIGN.md#ai-openings). They change research, move the pair to a different well, investigate separate bays, react to base alarms and check for observed targets before calling a strike. Fixed an assignment that sent both early raiders to the same bay. Scouts can approach quietly. Spitters keep their distance, and both teams can heal nearby allies.
+- [x] Reduced the Spitter from 126 to 100 HP and from 34 to 25 damage. A marine with 125 HP survives four body impacts or three visor hits. The broad bile effect stays. A shielded core takes half as much direct damage as before from a Skitter until Eclipse or minute 21. Extraction damage is unchanged.
+- [x] Rechecked the original 1.82 m downward bite and the straight run through a stationary opponent. Three directional traces now check the animated victim, walls and cover. These approximate the swing. They do not follow each rendered claw tip. Enemies stop forward movement and allow a slide. Allies can share a doorway. See [contact tests](test/contact.test.js).
+- [x] [Private ready room](docs/station/ready-room.png), frozen economy before launch, shared countdown and team-only support requests. Press **H** to request help or **Y** to answer. A nearby bot can respond if teammates leave a call unanswered.
+- [x] All 139 unit tests passed. Hardware Chromium checked both sides, the six animated rigs, visor effect, lobby controls and a bot answering a support call. [Ten socket clients](test/latency.js) tested 30–174 ms simulated round trips plus jitter, interruption, reconnection, synchronized launch, a crossing shot, a subsequent miss and reset. The separate eight-second load test delivered 15 updates per second to each of ten clients and refused an eleventh.
+
+### Bot results
+
+[52 full match logs](docs/station/strategy-rounds.jsonl) include time to discover the opposing base, first damage, damage sources, hits without a nearby defender, rig uptime, spending decisions, research and changes of target well. All 52 reached both gate phases. Fifty ended in a destroyed base and two reached the time limit.
+
+| Sample | Vanguard wins | Brood wins | Median duration |
+| --- | ---: | ---: | ---: |
+| Original seeds on 60bc3d9 | 1/16 | 15/16 | 18m 40s |
+| Same seeds with the current rules and AI | 8/16 | 8/16 | 18m 22s |
+| All nine strategy pairs on all four layouts | 21/36 | 15/36 | 18m 07s |
+
+Reproduce the two current samples with `node test/balance.js 16 1000` and `node test/balance.js 36 5040 matrix`. Append `--detail` for player hits, structure hits, misses, ambushes and critical contacts by form or loadout. Pellets count separately. The changes to contacts, strategy and damage interact, so the comparison cannot isolate a single cause.
+
+| Vanguard wins by start | Dock B | Med Lab |
+| --- | ---: | ---: |
+| Dock A | 6/9 | 4/9 |
+| Uplink | 7/9 | 4/9 |
+
+- [ ] **Balance.** Run more seeds per matchup. Entrench won 10 of 12 games in the 36-game sample. In the smaller sample Vanguard lost all four Dock A against Med Lab games. Compare discovery and first damage times against coordinated human scouting before adjusting attack values again.
+- [ ] **Human 5v5.** Test ten people across real connections, swap factions on every start pair and compare aim, ambushes, climbing hitboxes, requests, reconnection and time to first paid life.
+
+## Spitter splash · 2026-12-15
+
+- [x] A direct hit spreads a dense film across most of the marine's view. The lower edge stretches and drains, opening sight lines from the top. Replaced the [live capture](docs/station/visor.mp4) and checked both factions in Chromium. The film lasts 2.2 seconds. The subsequent combat pass changed damage separately.
+- [x] The [render test](test/materials.js) compares a frozen, powered Fusion frame with and without the film. It counts pixels where any colour channel changes by at least 12 of 255. At 0.24 s a central hit changed 64% of pixels, up from 7% on `60bc3d9`. An off-centre hit changed 58%. At 1.45 s the centre hit affected 33%, and at 2.21 s zero pixels differed. These figures measure screen coverage, not opacity.
+
+## Earlier 5v5 review · 2026-12-15
+
+[Paired bot matches](docs/station/hitbox-rounds.jsonl) use the same 16 seeds on each build, four per start pair. Reproduce with `node test/balance.js 16 1000` on the indicated revision. Each run simulates ten bots at 30 Hz without a browser or network. A seed fixes the opening and random sequence. Different actions during play can change which random values each bot uses.
+
+| Build | Brood wins | Vanguard led in kills | Vanguard led in production | Median duration |
+| --- | ---: | ---: | ---: | ---: |
+| fa24350 · initial | 10/16 | 16/16 | 12/16 | 19m 21s |
+| 60bc3d9 · animated hitboxes | 15/16 | 12/16 | 4/16 | 18m 40s |
+
+All 16 rounds on 60bc3d9 reached both gate phases and ended with a destroyed core or hive. Vanguard lost all 12 games where they led in kills. Brood won 3/4 Dock A vs Dock B starts and 4/4 of each other pairing. Six winners finished before the scheduled shield collapse without researching breach. These results flag a change in bot outcomes. Human balance and the cause of the shift remain open.
+
+- [ ] **Presentation.** Replace older first-person Brood limbs and outpost art, check foot and wall contact, and verify the same hiding places in blackout, flashlight and mature infestation conditions. Measure dense fights and cold loading on midrange and integrated GPUs. Test directional cues over speakers as well as headphones.
+
 ## Visor and weak points · 2026-12-15
 
 - [x] Replaced the height cutoff with oriented body, head and weak-point volumes on all six rigs. The server and the [Field manual](public/inspect.html) use the same region definitions and share the torso, head, jaw and tail animation. Verified idle, running and crouching views, rear impacts, wall climbing, cover and cocoon protection. See [damage rules](DESIGN.md#weak-points).

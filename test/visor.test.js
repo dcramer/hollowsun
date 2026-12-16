@@ -27,7 +27,7 @@ test('Bile on the front glass respects stance, direction and the position of the
     const { game, q, hit } = setup()
     q.crouch = crouch
     hit(eyeHeight(game.map, q) + 0.1, -0.2)
-    assert.equal(q.hp, q.max - 42.5)
+    assert.equal(q.hp, q.max - 31.25)
     assert.equal(q.visor.length, 4)
     assert(q.visor[1] > 0.4, JSON.stringify(q.visor))
     assert(!JSON.stringify(game.snapshot()).includes('visor'))
@@ -61,6 +61,19 @@ test('A salvo cannot keep refreshing the stain and a fresh suit starts clean', (
   assert.notEqual(q.visor, first)
   game.spawn(q)
   assert.equal(q.visor, null)
+})
+test('An unupgraded Spitter needs five body hits or four visor hits against a fresh Vanguard', () => {
+  for (const [height, count] of [
+    [0.9, 5],
+    [1.65, 4],
+  ]) {
+    const { game, q, hit } = setup()
+    for (let i = 1; i <= count; i++) {
+      game.time = i * 0.3
+      hit(height)
+      assert.equal(q.hp > 0, i < count)
+    }
+  }
 })
 
 test('Every Brood skull has a front hit volume with the back shielded by the body', () => {

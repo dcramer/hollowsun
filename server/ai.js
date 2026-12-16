@@ -1,3 +1,4 @@
+import { assess, nextProject } from './strategy.js'
 import { hearingRange } from '../public/acoustics.js'
 import { canPurge } from './infestation.js'
 import { deckHit } from '../public/layout.js'
@@ -15,6 +16,7 @@ import {
   role,
   eyeHeight,
   obstacles,
+  siegeTime,
   inBounds,
 } from '../public/world.js'
 
@@ -114,7 +116,23 @@ export function navigation(map, pad = 0.48, station) {
   }
 }
 
-function objective(game, p) {
+// React to the same base alarm the field team hears. Take one nearby
+// defender off patrol, or two if the base has already lost half its HP.
+// The alarm gives the location of our core, never that of a hidden raider.
+function defend(game, p) {
+  const base = game.cores[p.t]
+  if (!(base.alert > game.time)) return
+  const distance = dist(base, p)
+  let remaining = base.hp < base.max * 0.5 ? 2 : 1
+  for (const q of game.players) {
+    if (q.t !== p.t || q === p || !alive(q) || q.carrying || q.order || q.morph) continue
+    if (!q.bot && !q.detached && game.teams[q.t].commander !== q.id) continue
+    const d = dist(base, q)
+    if ((d < distance || (d === distance && q.id < p.id)) && --remaining === 0) return
+  }
+  return { x: base.x + base.dx * 4.8, z: base.z, id: 'defend', run: true }
+}
+export function objective(game, p) {
   if (p.carrying) {
     const home = game.cores[p.t]
     return { x: home.x + home.dx * 4.8, z: home.z, run: true }
@@ -137,6 +155,12 @@ function objective(game, p) {
     const core = [game.cores[p.t], survey.stronghold].find((b) => b && dist(b, p.order) < 4)
     return core ? { x: core.x + core.dx * 5, z: core.z } : p.order
   }
+  const alarm = defend(game, p)
+  if (alarm) return alarm
+  if (p.bot) {
+    const request = game.players.find((q) => q.call?.by === p.id)
+    if (request) return { ...request.call, id: 'support' + request.id, run: true }
+  }
   const { points } = game
   // Secure one near-side supply line while the rest split across the crossing rooms.
   if (game.relic && p.slot % 4 === 2) return { x: game.relic.x, z: game.relic.z, run: true }
@@ -144,9 +168,26 @@ function objective(game, p) {
   const home = points[3 + p.t],
     enemy = points[4 - p.t]
   const reserve = p.slot % 5 === 3
-  const assault = team.breach || game.time > 540 || team.rigs >= 3
+  const assault = team.breach || game.time > siegeTime - 60 || team.rigs >= 3
   if (reserve && (home.owner !== p.t || home.rig !== 'online' || home.contested)) return home
-  if (!assault || p.slot % 3 === 1) {
+  // Group the two flank slots. The scout still probes a different
+  // crossing, even if the pair is recalled to protect a producing rig.
+  if (!assault) {
+    const plan = game.plans[p.t]
+    if (p.slot === 1 || p.slot === 4) {
+      const n = points[plan.focus]
+      if (n.owner !== p.t || n.rig !== 'online' || n.contested || plan.threats[plan.focus]) return n
+      const next = plan.lanes.map((i) => points[i]).find((q) => q.owner !== p.t || q.rig !== 'online')
+      if (next) return next
+    }
+    if (!p.t && p.slot !== 2 && (points[1].owner !== 0 || points[1].rig !== 'online' || points[1].contested))
+      return points[1]
+  }
+  // Once the home economy is stable, let a scout slip around a contested
+  // well. Otherwise the team can spend the entire opening in the ring
+  // without ever checking the bay behind it.
+  const scout = !survey.stronghold && p.slot === 2 && team.rigs && game.time >= 75
+  if (!scout && (!assault || p.slot % 3 === 1)) {
     const target = points[p.sector]
     if (target.owner !== p.t) return target
     if (reserve && enemy.owner !== p.t) return enemy
@@ -155,7 +196,9 @@ function objective(game, p) {
       return open.sort((a, b) => dist(p, a) - dist(p, b))[0]
   }
   const candidates = homes[1 - p.t].filter((b) => !survey.checked.has(b.name))
-  const core = survey.stronghold || candidates[p.slot % candidates.length] || enemy
+  // Slots 0 and 2 are usually first through. Send them to opposite bays.
+  const bay = p.slot === 2 ? 1 : p.slot % 2
+  const core = survey.stronghold || candidates[bay] || candidates[0] || enemy
   return { x: core.x + (core.dx || 0) * 5, z: core.z, id: core.name, run: true }
 }
 export function think(game, p) {
@@ -203,6 +246,7 @@ export function think(game, p) {
     break
   }
   let enemy,
+    priority = Infinity,
     near = map.s * 21 + 9
   for (const q of [...players, ...buildings]) {
     if (q.t === p.t || !alive(q) || q.safe > 0) continue
@@ -216,8 +260,13 @@ export function think(game, p) {
       if (!heard && !q.noise && forward < 0.36 * d) continue
       if (!p.t && d > 6 && !q.noise && darkness(map, q) > 0.64 && !q.inBeam) continue
     }
+    // A visible attacker takes priority over distant machinery. Keep moving
+    // through the shield's outer band instead of firing into it from afar.
+    const cost = d + (q.kind ? 7 : 0)
+    if (q.kind === 'core' && d > 13 && game.time < siegeTime && !p.t) continue
     if (
-      d < near &&
+      d < map.s * 21 + 9 &&
+      cost < priority &&
       !blocked(p.t ? map : game.pilotSight, p, q, 0, 1.38) &&
       deckHit(
         map,
@@ -231,6 +280,7 @@ export function think(game, p) {
     ) {
       enemy = q
       near = d
+      priority = cost
     }
   }
   if (p.focus !== enemy?.id) {
@@ -264,8 +314,6 @@ export function think(game, p) {
       darkness(map, p) > 0.35 ||
       darkness(map, { x: p.x + 6 * Math.sin(heading), z: p.z - 6 * Math.cos(heading) }) > 0.53
   p.yaw = heading
-  if (p.t && p.k === 2 && players.some((q) => q.t && alive(q) && q.max - q.hp >= 45 && dist(p, q) < 7))
-    input.skill = true
   if (p.carrying) {
     input.f = moving ? 1 : 0
     input.sprint = true
@@ -273,15 +321,27 @@ export function think(game, p) {
     input.fire = !!enemy
     return
   }
-  if (!enemy && canPurge(game, p)) {
+  if (!enemy && !p.order && !dest.run && canPurge(game, p)) {
     input.work = true
     p.vision = true
     return
   }
+  if (skill === 2 && !p.cd) {
+    input.skill = players.some(
+      (q) =>
+        q.t === p.t &&
+        alive(q) &&
+        (q.max - q.hp >= (p.t ? 40 : 32) || (!p.t && !q.reserve)) &&
+        dist(q, p) < (p.t ? 7 : 10) &&
+        !blocked(map, p, q, 0, 1.26),
+    )
+  }
   if (enemy && skill >= 3) input.skill = skill === 3 || near < (p.t ? 6.5 : 16)
   if (enemy && p.t && role(p).mag === 1) {
     p.yaw = Math.atan2(enemy.x - p.x, p.z - enemy.z)
-    p.pitch = 0
+    const y = p.y + eyeHeight(map, p)
+    const aimY = enemy.kind ? Math.min(enemy.h * 0.65, y) : enemy.y + eyeHeight(map, enemy) * 0.63
+    p.pitch = Math.atan2(aimY - y, near)
     const gap = near - (enemy.r || 0.35)
     input.fire = gap <= role(p).reach
     input.f = gap > role(p).reach * 0.74 ? 1 : 0
@@ -330,7 +390,7 @@ export function think(game, p) {
     // a physical projectile using the last observed velocity, and give a
     // fast crossing target room to evade a tracking shot.
     const travel = p.t ? near / (p.k === 2 ? 29 : 26) : 0
-    const lead = enemy.kind ? 0 : p.t ? Math.min(0.43, travel * 0.68) : near / 360 - 0.045
+    const lead = enemy.kind ? 0 : p.t ? Math.min(0.43, travel * 0.68) : near / 360 + 0.025
     if (!p.t) input.aim = near > 13 && !p.order
     const dx = enemy.x - p.x + lead * (enemy.speedX || 0),
       dz = enemy.z - p.z + lead * (enemy.speedZ || 0)
@@ -338,12 +398,12 @@ export function think(game, p) {
     // incoming hunter is airborne. A marked target is easier to follow.
     const crossing = Math.abs((enemy.vx || 0) * dz - (enemy.vz || 0) * dx) / Math.max(1, near)
     const tracking =
-      !p.t && !enemy.kind && !enemy.marked ? Math.min(0.074, crossing * 0.006 + (enemy.dash ? 0.028 : 0)) : 0
+      !p.t && !enemy.kind && !enemy.marked ? Math.min(0.057, crossing * 0.004 + (enemy.dash ? 0.028 : 0)) : 0
     const spread = (enemy.kind ? 0.012 : 0.041) + tracking + 0.2 / Math.max(near, 2)
     p.yaw = Math.atan2(dx, -dz) + (Math.random() - 0.5) * spread * 2
     p.pitch =
       Math.atan2(
-        (enemy.kind ? enemy.h * 0.55 : enemy.y + eyeHeight(map, enemy) * 0.77) -
+        (enemy.kind ? enemy.h * 0.55 : enemy.y + eyeHeight(map, enemy) * (enemy.k === 4 ? 1.06 : 0.77)) -
           eyeHeight(map, p) -
           p.y +
           (p.t && p.k === 2 ? 3.1 * travel * travel - 1.89 * travel + 0.12 : 0),
@@ -352,15 +412,19 @@ export function think(game, p) {
       (Math.random() - 0.5) * spread
     input.fire =
       game.time >= p.trackAt &&
-      (!p.t || near < role(p).reach) &&
+      (!role(p).reach || near < role(p).reach) &&
       Math.random() < (enemy.kind ? 0.98 : p.t ? 0.65 : 0.48)
     if ((skill === 1 && p.hp < 100) || (skill === 2 && p.hp < 78)) input.skill = true
-    if ((near > 8 && moving) || (p.order && moving)) {
+    // Let the point player close in. A Spitter or a Vigil user hangs back
+    // so the rest of the squad can screen them. Explicit orders take priority.
+    const ranged = p.t ? p.k === 2 : p.k === 3
+    const approach = ranged ? 14 : !p.t && p.k === 1 ? 5 : 8
+    if ((near > approach && moving) || (p.order && moving) || (enemy.kind && moving && near > 4.5)) {
       input.f = Math.cos(heading - p.yaw)
       input.r = Math.sin(heading - p.yaw)
     } else if (!p.order || near < 5) {
       input.r = Math.sin(game.time * 2 + p.id) * 0.65
-      if (near < 3) input.f = -0.45
+      if (near < 3 || (ranged && !enemy.kind && near < 7)) input.f = -0.45
       // Save Sunstep for a hunter closing the last metres. Check the
       // retreat before committing, so a wall can still pin a patrol.
       if (!p.t && !skill && !enemy.kind && near < 5 && !p.cd) {
@@ -376,12 +440,21 @@ export function think(game, p) {
     p.pitch = 0
     if (moving) input.f = 1
     if (p.ammo < role(p).mag * 0.4) input.reload = true
-    input.sprint = dist(p, dest) > 13
+    const remaining = dist(p, dest)
+    input.sprint = remaining > 13
+    // One scout approaches the final doorway quietly. Hunters can bank
+    // a pounce in shadow. Other members keep their pace on the ring.
+    if (moving && p.slot === 2 && !dest.run && !p.order && !p.hurt && remaining < 16 && remaining > 6) {
+      if (p.t && !p.k && !p.cd && darkness(map, p) > 0.7) input.crouch = true
+      else input.sneak = true
+    }
   }
 }
 export function automate(game, t) {
   const team = game.teams[t]
-  if (team.commander || team.funds < 18) return
+  if (team.commander) return
+  const { eyes, contacts } = assess(game, t)
+  if (team.funds < 18) return
   const owned = game.points.filter((n) => n.owner === t)
   const free = owned
     .filter((n) => !n.rig && !n.contested)
@@ -407,10 +480,8 @@ export function automate(game, t) {
   if (!team.project) {
     // Scouts and specialists get time to contest the opening. Invest in a
     // second branch before banking for a siege or the heavy deployment.
-    if (!team.power) return game.action(t, 'power')
-    if (!team.wings) return game.action(t, 'wings')
-    if (!team.armor) return game.action(t, 'armor')
-    if (!team.industry && team.rigs) return game.action(t, 'industry')
+    const key = nextProject(game, t)
+    if (key) return game.action(t, key)
     if (!team.tracking && team.rigs && team.rigs < 3) return game.action(t, 'tracking')
     if (!team.mantle && team.rigs) return game.action(t, 'mantle')
     if (!team.breach && team.rigs >= 2) return game.action(t, 'breach')
@@ -431,6 +502,12 @@ export function automate(game, t) {
   // Hold one approach during the opening instead of saving every last
   // resource for research while all five wells are undefended.
   if (team.project && structures.length === 0 && team.rigs && team.funds >= 100) {
+    const base = game.cores[t]
+    if (base.hp < base.max) {
+      for (const dz of [-4, 4, 0]) {
+        if (!game.action(t, 'sentry', { x: base.x + base.dx * 6, z: base.z + dz })) return
+      }
+    }
     const home = owned.find((n) => n.rig === 'online')
     if (home) {
       for (const dz of [3, -3, 6, -6]) {
@@ -452,7 +529,7 @@ export function automate(game, t) {
   if (structures.length >= 5) {
     if (team.funds >= 90 && !team.storm) {
       const n = game.points.find(
-        (a) => game.players.filter((p) => alive(p) && p.t !== t && dist(p, a) < 7).length >= 2,
+        (a) => contacts.filter((p) => !p.kind && dist(p, a) < 7).length >= 2 && game.surveys[t].sees(eyes, a),
       )
       if (n) game.action(t, 'storm', { x: n.x, z: n.z })
     }

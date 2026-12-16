@@ -1,11 +1,14 @@
+import { opening } from './strategy.js'
+import { meleeContact } from './melee.js'
 import { Infestation } from './infestation.js'
 import { launch, advanceRounds, bodyEntry } from './rounds.js'
-import { playerContact, resetPose, updatePose, posePhase } from './hitboxes.js'
+import { playerContact, resetPose, updatePose, posePhase, rememberPose } from './hitboxes.js'
 import { multiplier } from '../public/zones.js'
 import { concealed, rooted } from '../public/scouting.js'
 import { swing } from '../public/pendulums.js'
 import {
   works,
+  workNear,
   footprint,
   siteError,
   siteBoxes,
@@ -191,6 +194,7 @@ export class Game {
     this.map.sites = siteBoxes(this.buildings)
     for (const p of this.players) this.initialize(p)
     if (this.bots) for (let t = 0; t < 2; t++) while (this.count(t) < this.size) this.add(t, null)
+    this.plans = [opening(0), opening(1)]
   }
   count(t, humans = false) {
     return this.players.filter((p) => p.t === t && (!humans || !p.bot)).length
@@ -266,6 +270,7 @@ export class Game {
   }
   spawn(p, home = false) {
     resetPose(p)
+    p.call = null
     const t = p.t,
       core = this.cores[t]
     const gate =
@@ -411,11 +416,39 @@ export class Game {
     }
     this.refit(p, k, 0, price)
   }
+  signal(p, msg) {
+    const { t } = p
+    if (msg.type === 'help') {
+      if (!alive(p) || p.morph || this.teams[t].commander === p.id) return 'Request help from the field'
+      if (p.call) return 'Your request is still active'
+      const site = this.points.find((n) => n.owner === t && !n.rig && dist(p, n) <= this.map.rad)
+      const work = workNear(p, this.buildings, this.map)
+      const text = site
+        ? (t ? 'Root' : 'Drill') + ' needed at ' + site.name
+        : p.hp < p.max / 2
+          ? 'Need healing'
+          : !t && !p.reserve
+            ? 'Need ammo'
+            : work
+              ? work.build
+                ? 'Help build'
+                : 'Help repair'
+              : 'Need backup'
+      p.call = { from: p.id, x: rnd(p.x), y: rnd(p.y), z: rnd(p.z), text, until: this.time + 10 }
+      this.events.push(['radio', t, p.name, text, p.id])
+      return
+    }
+    const ally = this.players.find((q) => q.id === msg.from && q.t === t && q !== p)
+    if (!ally?.call || ally.call.by || ally.call.until !== msg.until) return 'Request closed'
+    ally.call.by = p.id
+    this.events.push(['radio', t, p.name, 'Copy, ' + ally.name])
+  }
   command(p, msg) {
     if (this.end) return
     const t = p.t,
       team = this.teams[t]
     if (msg.type === 'fortify') return this.fortify(p, msg.yaw)
+    if (msg.type === 'help' || msg.type === 'ack') return this.signal(p, msg)
     if (msg.type === 'buy') return this.buy(p, msg.gear)
     if (msg.type === 'kit') {
       if (msg.queue) return 'Spawn orders are unavailable'
@@ -575,6 +608,10 @@ export class Game {
     }
     if (q.kind === 'core') {
       const attacking = this.teams[1 - q.t]
+      // The free wall climber raids extraction at full strength. A shielded
+      // core resists its light talons until the team invests in Eclipse.
+      if (killer?.t === 1 && !killer.kind && killer.k === 0 && !attacking.breach && this.time < siegeTime)
+        n *= 0.5
       n *= this.time >= siegeTime ? 1 : attacking.breach ? 0.78 : 0.1
       if (killer?.name && dist(q, killer) > 13 && this.time < siegeTime) n *= 0.24
     }
@@ -639,20 +676,7 @@ export class Game {
       dy = Math.sin(p.pitch),
       dz = -Math.cos(p.yaw) * Math.cos(p.pitch)
     if (kit.mag === 1) {
-      let victim,
-        reach = kit.reach
-      for (const q of [...this.players, ...this.buildings]) {
-        if (!alive(q) || q.t === p.t || q.safe > 0) continue
-        const distance = dist(p, q),
-          gap = distance - (q.r || 0.35)
-        if (gap > reach || (q.y || 0) > y + 0.54 || (q.y || 0) + hitHeight(this.map, q) < y - 1.04) continue
-        const facing = ((q.x - x) * Math.sin(p.yaw) - (q.z - z) * Math.cos(p.yaw)) / Math.max(0.001, distance)
-        if ((facing < 0.54 && distance > 1.05) || blocked(this.map, p, q, 0, 1.26)) continue
-        const dy = (q.y || 0) + hitHeight(this.map, q) * 0.56 - y
-        if (this.map.forts.some((b) => b !== q && hitBox(x, y, z, q.x - x, dy, q.z - z, b) < 1)) continue
-        victim = q
-        reach = gap
-      }
+      const victim = meleeContact(this, p, y)
       if (victim) {
         this.strike(
           victim,
@@ -672,7 +696,21 @@ export class Game {
     if (p.t) return spit(this, p, dx, dy, dz)
     launch(this, p, x, y, z)
   }
-  bullet(p, kit, x, y, z, dx, dy, dz, pellet, step = Infinity, left = kit.reach || 95, gear = p.gear) {
+  bullet(
+    p,
+    kit,
+    x,
+    y,
+    z,
+    dx,
+    dy,
+    dz,
+    pellet,
+    step = Infinity,
+    left = kit.reach || 95,
+    gear = p.gear,
+    rewind = 0,
+  ) {
     let len = Math.min(left, deckHit(this.map, x, y, z, dx, dy, dz)),
       cover = false,
       region,
@@ -698,7 +736,7 @@ export class Game {
       // An evolving Brood is enclosed in a single cocoon for the full
       // growth period. Regular bodies expose separate animated regions.
       if (!q.kind && !q.morph) {
-        const contact = playerContact(q, this.time, x, y, z, dx, dy, dz, len)
+        const contact = playerContact(q, this.time, x, y, z, dx, dy, dz, len, 0, rewind)
         if (contact) {
           region = contact.name
           target = q
@@ -743,6 +781,24 @@ export class Game {
   }
   tickPlayer(p, dt) {
     const auto = p.bot || (p.detached && this.bots) || this.teams[p.t].commander === p.id
+    if (p.call && (p.call.until <= this.time || !alive(p) || p.detached)) p.call = null
+    if (p.call && !p.call.by && !p.call.offered && p.call.until - this.time <= 7.5) {
+      p.call.offered = true
+      const helper = this.players
+        .filter(
+          (q) =>
+            q.bot &&
+            q.t === p.t &&
+            alive(q) &&
+            !q.order &&
+            !q.carrying &&
+            !q.morph &&
+            dist(q, p.call) < 36 &&
+            !this.players.some((r) => r.call?.by === q.id),
+        )
+        .sort((a, b) => dist(a, p.call) - dist(b, p.call))[0]
+      if (helper) this.signal(helper, { type: 'ack', ...p.call })
+    }
     if (p.order?.until <= this.time) {
       p.order = null
       p.path = null
@@ -1039,7 +1095,11 @@ export class Game {
     for (const t of [this.first, 1 - this.first]) {
       for (const p of this.players) if (p.t === t) this.tickPlayer(p, dt)
     }
-    for (const p of this.players) if (alive(p)) updatePose(p, this.time, dt)
+    for (const p of this.players)
+      if (alive(p)) {
+        const pose = updatePose(p, this.time, dt)
+        if (this.networked) rememberPose(p, pose)
+      }
     if (this.rounds.length) advanceRounds(this, dt)
     if (this.spores.length) advanceSpores(this, dt)
     for (const q of this.players) if (q.t) q.inBeam = false

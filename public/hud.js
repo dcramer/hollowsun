@@ -588,6 +588,8 @@ export class HUD {
       this.diamond(x + n.x * scale, y + n.z * scale, 10, gold, '✦')
     }
     if (p.order) this.dot(x + p.order.x * scale, y + p.order.z * scale, 8, gold, 2)
+    for (const call of state.calls)
+      this.diamond(x + call.x * scale, y + call.z * scale, 10, call.by ? cream : gold, '+')
     c.save()
     c.translate(x + p.x * scale, y + p.z * scale)
     c.rotate(p.yaw)
@@ -723,6 +725,11 @@ export class HUD {
     if (p.order) {
       const pt = view.project(p.order.x, 1.65, p.order.z)
       if (pt.visible) this.diamond(pt.x, pt.y, 13, gold, '!')
+    }
+    for (const call of state.calls) {
+      if (call.from === p.id || (call.by && call.by !== p.id)) continue
+      const pt = view.project(call.x, call.y + 2.1, call.z)
+      if (pt.visible) this.diamond(pt.x, pt.y, 10, call.by ? cream : gold, '+')
     }
     for (const e of state.effects) {
       const pt = view.project(e.x, 0.5, e.z)
@@ -1075,6 +1082,12 @@ export class HUD {
       if (q.id === p.id) this.dot(x, y, 2.8, black)
       if (Math.hypot(x - cursor.x, y - cursor.y) < 11 || active)
         this.text((q.t ? role(q).name : 'Vanguard') + '  ·  ' + q.name + ' ' + q.hp, x, y - 19, 14, cream)
+    }
+    for (const call of state.calls) {
+      const { x, y } = proj(call)
+      const color = call.by ? cream : gold
+      this.diamond(x, y - 19, 10, color, '+')
+      this.text(call.text, x, y - 39, 14, color)
     }
     for (const e of state.effects) {
       const { x, y } = proj(e)
