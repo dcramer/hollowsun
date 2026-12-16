@@ -8,6 +8,7 @@
     "dev": "node server/index.js",
     "start": "node server/index.js",
     "play": "node scripts/play.js",
+    "host": "node scripts/play.js --host",
     "test": "node --test --test-isolation=none test/*.test.js",
     "load": "node test/load.js",
     "check": "prettier --check public scripts server test package.json README.md",

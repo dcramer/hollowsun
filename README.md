@@ -25,13 +25,28 @@ npm run play
 
 Run `npm ci` once after cloning. Then use `npm run play` to start a local game and open your default browser. Under WSL the server runs in Linux and the browser opens in Windows. The launcher waits for navigation to load and reuses an existing game on the same port. The default is [localhost on port 3000](http://localhost:3000). To use another port in WSL, run `PORT=3002 npm run play`. Press **Ctrl+C** in the terminal that started the server to stop it.
 
-**Quick Play** joins the public match immediately. For LAN hosting or a server without a browser, use `npm start`.
+**Quick Play** joins Frontline on the server that supplied the page. A new server started by `npm run play` listens on localhost only.
+
+### Play over a LAN
+
+One computer runs the match server and can also run a player. The server handles movement, combat, AI, resource production and command orders. Closing the host's browser leaves the server running. Stopping the server ends its matches.
+
+1. **Host** on a trusted local network with `npm run host`. Keep the terminal open. The command opens the game and prints a shareable address such as `http://192.168.1.42:3000/`.
+2. **Join** from another computer on the same network by opening that URL in a browser and selecting Quick Play. Only the host needs Node and the game files. For a private match, open the host's invite link instead.
+3. **Already running the game?** Open [Match Browser](docs/station/lan-browser.png) → [Join by IP](docs/station/lan-join.png). Enter the host IP, an `IP:port` pair or a full invite link. A bare IP uses port 3000. The optional six-character code selects a private room. Leave it blank for Frontline. Your callsign and settings stay local.
+4. **Stop hosting** with **Ctrl+C**. There is no automatic host migration.
+
+On WSL, `npm run host` runs the simulation in Linux and uses `node.exe` on Windows to accept connections on the Windows LAN IP. It requires Windows Node on the WSL PATH and working localhost forwarding. The launcher selects a private IPv4 address and makes no permanent port or firewall changes. If the host can play but a guest cannot connect, check the printed address, that both machines can reach each other, and whether the host firewall allows the game on the private network.
+
+Use `npm run host -- --no-open` to host without opening a browser. To choose an adapter or alternate port from a Linux or WSL shell, run `LAN_IP=192.168.1.42 PORT=3002 npm run host` with your own address. On WSL use the Windows adapter address.
+
+### Private matches
 
 Choose **Match Browser** to create a private 5v5. Use **Invite** in the [ready room](docs/station/ready-room.png) or **Esc → Invite link** in play. For a LAN game, open the host machine's LAN address before copying the link. Leave AI fill on to play with fewer than ten people. Turn it off to reserve all ten spots for people. Once both sides are full and every human is ready, a shared three-second countdown starts. Cancel ready or disconnect to stop the countdown. For immediate practice, turn off the ready check when creating the room.
 
 For a rematch, choose **Match Browser → Private match → Swap sides after round one**. Your squad stays together and [changes factions](docs/station/side-swap-lobby.png) on the same two starting bays. Ready up before each round. After the second game, choose **Compare rounds** on the results screen or **View both rounds** in the lobby. You can [compare scouting, income and base damage](docs/station/side-swap.png) and use **Save JSON** to keep the results. The next pair uses different starting bays.
 
-The Node process serves the browser client, the live room list at `/rooms` and the game socket at `/play`. It defaults to `0.0.0.0` and port `3000`. Set `HOST` and `PORT` to override either. For an internet host, use HTTPS with a reverse proxy that forwards WebSocket upgrades on `/play` to the same process. Rooms are held in memory. A private room code works as an invitation and anyone with the link can join a vacant slot.
+The Node process serves the browser client, the live room list at `/rooms` and the game socket at `/play`. Running the server directly with `npm start` defaults to `0.0.0.0` and port `3000`. Set `HOST` and `PORT` to override either. For an internet host, use HTTPS with a reverse proxy that forwards WebSocket upgrades on `/play` to the same process. Rooms are held in memory. A private room code works as an invitation and anyone with the link can join a vacant slot.
 
 ## First match
 

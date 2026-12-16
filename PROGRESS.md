@@ -1,5 +1,13 @@
 # The Hollow Sun playtest ledger
 
+## LAN play · 2026-12-15
+
+- [x] Added [LAN hosting](README.md#play-over-a-lan), [direct IP joins](docs/station/lan-join.png) and address-aware invites. One computer can host and play. A guest only needs a browser.
+- [x] Tested two Chromium clients served from different ports. The guest looked up a private room, joined, copied an invite and reconnected to the same seat after dropping the socket. Both clients launched together with eight bots.
+- [x] Verified the Windows LAN IP on a WSL NAT installation. Ten Windows socket clients received game state. Chromium in WSL loaded the game over HTTP from the Windows address and deployed using a bare IP. Ctrl+C closed the Windows listener.
+- [x] Passed 165 automated tests, the WebGL browser run and multiplayer checks. The eight-second load test delivered 15 updates per second per client with ten clients and refused the eleventh.
+- [ ] Check a second physical machine on the same network and run a full ten-person session. The Windows and WSL tests share a computer.
+
 ## Paired playtests · 2026-12-15
 
 - [x] Added optional [side swaps](docs/station/side-swap-lobby.png) to private rooms. The same squads play both factions on the same opening. Every four pairs cover all four starts. Quick Play keeps its existing rules.

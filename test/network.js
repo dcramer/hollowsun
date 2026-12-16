@@ -7,6 +7,8 @@ import WebSocket from 'ws'
 import { Game } from '../server/game.js'
 import { delayedMatch } from './latency.js'
 import { start } from '../server/index.js'
+import { relay } from '../scripts/lan.js'
+import { lookup } from '../public/servers.js'
 import { arena, setPassages, tech, seams, siegeTime } from '../public/world.js'
 let game
 class Fixture extends Game {
@@ -18,9 +20,12 @@ class Fixture extends Game {
 }
 const server = start(0, '127.0.0.1', Fixture)
 await once(server, 'listening')
+const listener = relay(server.address().port).listen(0, '127.0.0.1')
+await once(listener, 'listening')
+const origin = 'http://127.0.0.1:' + listener.address().port
 const clients = []
 async function client(name, create = false, ticket, team = 0) {
-  const ws = new WebSocket('ws://127.0.0.1:' + server.address().port + '/play')
+  const ws = new WebSocket('ws://127.0.0.1:' + listener.address().port + '/play')
   clients.push(ws)
   const map = arena()
   const send = (msg) => ws.send(JSON.stringify(msg))
@@ -67,8 +72,15 @@ function waitFor(check) {
   })
 }
 try {
+  const rooms = await fetch(origin + '/rooms', { headers: { Connection: 'close' } }).then((r) => r.json())
+  assert.equal(rooms[0].code, 'front')
+  assert.deepEqual((await lookup({ origin, code: 'front' })).counts, [0, 0])
+  await assert.rejects(lookup({ origin, code: 'VESTRY' }), /Room unavailable/)
+  assert.equal(game, undefined)
   const a = await client('Keeper', true),
     b = await client('Scout')
+  assert.deepEqual((await lookup({ origin, code: 'VESTRY' })).counts, [2, 0])
+  console.log('Passed LAN HTTP and WebSocket forwarding and direct IP lookup without taking a seat')
   const both = (fn) => [a, b].every((c) => fn(c.frames.at(-1), c))
   await waitFor(() => both((m) => m?.players.length === 2))
   const row = (m, c) => m.players.find((q) => q[0] === c.id)
@@ -157,5 +169,6 @@ try {
   await delayedMatch('ws://127.0.0.1:' + server.address().port + '/play', () => game)
 } finally {
   for (const client of clients) client.terminate()
+  listener.close()
   server.close()
 }
